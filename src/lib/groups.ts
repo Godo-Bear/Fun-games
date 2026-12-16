@@ -78,7 +78,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   }
   if (!res.ok) {
     const msg = (data as { error?: string } | null)?.error;
-    throw new Error(msg ?? (res.status === 404 ? 'Groups server not found — deploy with the Cloudflare Pages Function, or run `npm run dev`.' : `Request failed (${res.status})`));
+    throw new Error(msg ?? (res.status === 404 ? 'Groups server not found — deploy with the Cloudflare Worker (wrangler deploy), or run `npm run dev`.' : `Request failed (${res.status})`));
   }
   return data as T;
 }

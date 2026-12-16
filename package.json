@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "verify": "node scripts/verify.ts",
     "gen:strands": "node scripts/strandsGen.ts",
-    "gen:dict": "node scripts/buildDictionaries.mjs"
+    "gen:dict": "node scripts/buildDictionaries.mjs",
+    "deploy": "wrangler deploy",
+    "preview:worker": "wrangler dev"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",

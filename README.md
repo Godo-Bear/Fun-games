@@ -34,13 +34,19 @@ Groups work in `npm run dev` too: they use an in-memory store that resets when t
 | `npm run gen:strands` | Regenerates Strands boards after you add or edit a Strands puzzle |
 | `npm run gen:dict` | Rebuilds the bundled word lists |
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare Workers
 
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repo, branch **`main`**.
-2. Build settings: framework preset **None** (or Vite), build command `npm run build`, output directory `dist`. Node 22 is picked up from `.nvmrc`.
-3. **For groups:** create a KV namespace (**Storage & Databases → KV → Create**, e.g. `daily-filing-groups`). Then open the Pages project's **Settings → Bindings → Add → KV namespace**, set the variable name to **`GROUPS`**, choose the namespace, and redeploy.
+The site is deployed as the **`patent-play`** Worker, set up in `wrangler.jsonc`:
 
-The `functions/` folder is deployed automatically as Pages Functions (`/api/groups/*`). Without the `GROUPS` binding, all six games still work and only the Groups page shows a setup message. Routing uses `#/…` URLs, so no SPA redirect rules are needed.
+- `worker/index.ts` serves the built site from `dist/` and the groups API at `/api/groups/*`.
+- `build.command` runs `npm run build` before every deploy.
+- The `GROUPS` KV binding has no `id`, so `wrangler deploy` **creates the KV namespace automatically** on the first deploy and reuses it after that.
+
+**Git integration (Workers Builds):** connect the repo to the Worker and use branch `main` with deploy command `npx wrangler deploy`. A separate build command is optional, because Wrangler already builds. Each push to `main` deploys.
+
+**Manual deploy:** `npx wrangler login`, then `npm run deploy`.
+
+To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 
 ## Adding puzzles
 

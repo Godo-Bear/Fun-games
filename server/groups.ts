@@ -1,4 +1,4 @@
-// Group leaderboard API, shared by the Cloudflare Pages Function (functions/api/groups/[[path]].ts)
+// Group leaderboard API, shared by the Cloudflare Worker (worker/index.ts)
 // and the Vite dev server (server/devApi.ts). Storage is any KV-like store.
 
 export interface KVLike {
