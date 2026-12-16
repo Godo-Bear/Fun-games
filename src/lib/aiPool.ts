@@ -4,6 +4,7 @@
 import type { GameId, Mode } from '../data/types';
 import type { AiItem, AiPool } from '../../server/aiGen.ts';
 import { readJSON, writeJSON } from './storage';
+import { todayNumber } from './daily';
 
 const KEY = 'aipool';
 /** How often to look for new puzzles (the server makes them once a night). */
@@ -16,9 +17,17 @@ interface Cached extends AiPool {
 let cache: Cached = readJSON<Cached>(KEY, { updated: 0, items: [], fetchedAt: 0 });
 let byId = new Map(cache.items.map((i) => [i.id, i]));
 
-/** Fetches the latest AI puzzles if the cached copy is a few hours old. Never throws. */
+export const AI_POOL_EVENT = 'dailyfiling:aipool';
+const AI_DAILY_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'];
+
+/** True when the cached pool already has today's AI daily for every game in a mode. */
+const hasToday = () => AI_DAILY_GAMES.every((g) => byId.has(aiDailyId('medtech', g)) || byId.has(aiDailyId('general', g)));
+
+/** Fetches the latest AI puzzles: every few hours, or sooner (at most every 10 minutes) while today's
+ *  daily puzzles are missing, e.g. just after midnight. Never throws. */
 export async function refreshAiPool(force = false) {
-  if (!force && Date.now() - cache.fetchedAt < REFRESH_MS) return;
+  const age = Date.now() - cache.fetchedAt;
+  if (!force && age < REFRESH_MS && (hasToday() || age < 10 * 60 * 1000)) return;
   try {
     const res = await fetch('/api/ai-puzzles');
     if (!res.ok) return;
@@ -27,6 +36,7 @@ export async function refreshAiPool(force = false) {
     cache = { updated: pool.updated, items: pool.items, fetchedAt: Date.now() };
     byId = new Map(cache.items.map((i) => [i.id, i]));
     writeJSON(KEY, cache);
+    window.dispatchEvent(new Event(AI_POOL_EVENT));
   } catch {
     // offline or no server: keep what we have
   }
@@ -38,9 +48,26 @@ export const aiItem = (id: string): AiItem | undefined => byId.get(id);
 
 export const aiItems = (mode: Mode, game: GameId) => cache.items.filter((i) => i.mode === mode && i.game === game);
 
-/** The newest AI puzzle for this game that isn't in `played`, if any. */
+/** ai-<mode>-<game>-<day>-<n>: the day it was made for, and its number that day (0 = that day's daily). */
+export function parseAiId(id: string) {
+  const m = /^ai-(?:medtech|general)-[a-z]+-(\d+)-(\d+)$/.exec(id);
+  return m ? { day: Number(m[1]), n: Number(m[2]) } : null;
+}
+
+export const aiDailyId = (mode: Mode, game: GameId, day = todayNumber()) => `ai-${mode}-${game}-${day}-0`;
+
+/** Today's AI-made daily for this game, if last night's run made one. */
+export const todaysAiDaily = (mode: Mode, game: GameId, day = todayNumber()) => (byId.has(aiDailyId(mode, game, day)) ? aiDailyId(mode, game, day) : undefined);
+
+/** Today's and upcoming dailies are kept out of practice, so nobody sees them early. */
+function isUpcomingDaily(id: string, today = todayNumber()) {
+  const p = parseAiId(id);
+  return !!p && p.n === 0 && p.day >= today && p.day <= today + 3;
+}
+
+/** The newest AI puzzle for this game that isn't in `played` and isn't a current daily, if any. */
 export function nextAiId(mode: Mode, game: GameId, played: Record<string, unknown>) {
   return aiItems(mode, game)
     .reverse()
-    .find((i) => !played[i.id])?.id;
+    .find((i) => !played[i.id] && !isUpcomingDaily(i.id))?.id;
 }

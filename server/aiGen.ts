@@ -8,18 +8,36 @@
 // daily allowance. Set the AI_MODEL variable to try a different Workers AI model.
 
 import type { KVLike } from './api.ts';
-import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, Mode } from '../src/data/types.ts';
+import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, Mode, WordlePuzzle } from '../src/data/types.ts';
+import { WORDLE_VALID } from '../src/data/dictionary/wordleValid.ts';
+import { GENERAL_ANSWERS, MEDTECH_ANSWERS } from '../src/data/dictionary/unlimitedWords.ts';
+import { pickStrandsWords, strandsRng } from '../src/lib/strandsBoard.ts';
 import { medtechPuzzles } from '../src/data/medtechPuzzles.ts';
 import { generalPuzzles } from '../src/data/generalPuzzles.ts';
 
-export const AI_GAMES = ['connections', 'inventors', 'clues', 'claims'] as const;
+export const AI_GAMES = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'] as const;
 export type AiGame = (typeof AI_GAMES)[number];
-export type AiPuzzleData = ConnectionsPuzzle | InventorsPuzzle | CluePuzzle | ClaimPuzzle;
+
+/** Sutures/Tangles: a theme with more words than fit; the app picks a mix that fills the board and lays it out. */
+export interface AiStrandsTheme {
+  id: string;
+  clue: string;
+  spangram: string;
+  words: string[];
+}
+/** The Mini Spec/Bite-Size: clued themed 5-letter words; the app fills a crossword grid from them. */
+export interface AiMiniWords {
+  id: string;
+  title: string;
+  clues: Record<string, string>;
+}
+export type AiPuzzleData = WordlePuzzle | ConnectionsPuzzle | AiStrandsTheme | AiMiniWords | InventorsPuzzle | CluePuzzle | ClaimPuzzle;
 
 export interface AiItem {
   mode: Mode;
   game: AiGame;
-  /** ai-<mode>-<game>-<day>-<n> */
+  /** ai-<mode>-<game>-<day>-<n>. <day> is the Sydney date it was made for (days since 1 Jan 2026, like the app's
+   *  todayNumber), and n = 0 is that day's daily puzzle: nobody can have seen it before. */
   id: string;
   puzzle: AiPuzzleData;
 }
@@ -34,7 +52,7 @@ export type Llm = (system: string, user: string) => Promise<string>;
 
 export const POOL_KEY = 'ai:pool';
 /** Newest puzzles kept per game and mode (older ones drop off). */
-const KEEP = 60;
+const KEEP = 30;
 const MODES: Mode[] = ['medtech', 'general'];
 const BUNDLED = { medtech: medtechPuzzles, general: generalPuzzles };
 
@@ -52,6 +70,29 @@ function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): strin
   const avoidLine = avoid.length ? `\nDo not reuse any of these: ${avoid.slice(-80).join('; ')}.` : '';
   const base = `${THEME[mode]}\nWrite ${count} new puzzles.${avoidLine}\n`;
   switch (game) {
+    case 'wordle':
+      return (
+        base +
+        'Game: guess a five-letter word in six goes.\n' +
+        'Each puzzle is one common, well-known English five-letter word (no plurals ending in S, no names) that fits the theme, and a one-sentence "blurb" linking it to the theme.\n' +
+        'JSON: {"puzzles":[{"answer":"STENT","blurb":"…"}]}'
+      );
+    case 'strands':
+      return (
+        base +
+        'Game: find themed words hidden in a 6-by-8 board of letters.\n' +
+        'Each puzzle has a short, witty "clue" for the theme, a "spangram" (one word or phrase with no spaces, 6 to 10 letters, that names the theme) and 12 to 16 theme "words". ' +
+        'Words are UPPERCASE letters A to Z only, 4 to 8 letters each, all different, and none contains the spangram.\n' +
+        'JSON: {"puzzles":[{"clue":"…","spangram":"…","words":["…"]}]}'
+      );
+    case 'mini':
+      return (
+        base +
+        'Game: a 5-by-5 mini crossword. You supply the words and clues; a program builds the grid.\n' +
+        'Each puzzle has a short "title" and 14 to 20 different five-letter words that fit the theme, each with a short crossword-style clue that does not contain the word. ' +
+        'Words are UPPERCASE, common English words only. Plenty of words with common letters (E, A, R, S, T) makes the grid easier to fill.\n' +
+        'JSON: {"puzzles":[{"title":"…","words":[{"answer":"…","clue":"…"}]}]}'
+      );
     case 'connections':
       return (
         base +
@@ -163,7 +204,44 @@ export function checkClaim(p: any): Omit<ClaimPuzzle, 'id'> | null {
   return { title: tidy(p.title), parts, fact: tidy(p.fact) };
 }
 
+let validWords: Set<string> | null = null;
+const realWord = (w: string) => {
+  validWords ??= new Set([...WORDLE_VALID.split(' '), ...GENERAL_ANSWERS.split(' '), ...MEDTECH_ANSWERS.split(' ')]);
+  return validWords.has(w);
+};
+
+function checkWordle(p: any): Omit<WordlePuzzle, 'id'> | null {
+  const answer = typeof p?.answer === 'string' ? p.answer.trim().toUpperCase() : '';
+  if (!/^[A-Z]{5}$/.test(answer) || !realWord(answer)) return null;
+  return { answer, ...(isStr(p?.blurb, 260) ? { blurb: tidy(p.blurb) } : {}) };
+}
+
+export function checkStrands(p: any): Omit<AiStrandsTheme, 'id'> | null {
+  const up = (w: unknown) => (typeof w === 'string' ? w.replace(/\s+/g, '').toUpperCase() : '');
+  const spangram = up(p?.spangram);
+  if (!isStr(p?.clue, 80) || !/^[A-Z]{6,10}$/.test(spangram) || !Array.isArray(p?.words)) return null;
+  const words = [...new Set<string>(p.words.map(up))].filter((w) => /^[A-Z]{4,8}$/.test(w) && !w.includes(spangram) && !spangram.includes(w));
+  if (words.length < 8) return null;
+  // some mix of the words must fill the 48-cell board exactly
+  if (!pickStrandsWords(spangram, words, strandsRng(1)) || !pickStrandsWords(spangram, words, strandsRng(2))) return null;
+  return { clue: tidy(p.clue), spangram, words };
+}
+
+export function checkMini(p: any): Omit<AiMiniWords, 'id'> | null {
+  if (!isStr(p?.title, 40) || !Array.isArray(p?.words)) return null;
+  const clues: Record<string, string> = {};
+  for (const x of p.words) {
+    const w = typeof x?.answer === 'string' ? x.answer.trim().toUpperCase() : '';
+    if (/^[A-Z]{5}$/.test(w) && realWord(w) && isStr(x?.clue, 90) && !x.clue.toUpperCase().includes(w)) clues[w] = tidy(x.clue);
+  }
+  if (Object.keys(clues).length < 10) return null;
+  return { title: tidy(p.title), clues };
+}
+
 const CHECK: Record<AiGame, (p: any) => Omit<AiPuzzleData, 'id'> | null> = {
+  wordle: checkWordle,
+  strands: checkStrands,
+  mini: checkMini,
   connections: checkConnections,
   inventors: checkInventors,
   clues: checkClue,
@@ -173,7 +251,8 @@ const CHECK: Record<AiGame, (p: any) => Omit<AiPuzzleData, 'id'> | null> = {
 /** Something that identifies a puzzle, for spotting repeats. */
 export function keyOf(game: AiGame, p: any): string {
   if (game === 'connections') return p.groups.map((g: any) => g.category).join(' / ');
-  if (game === 'clues') return p.answer;
+  if (game === 'clues' || game === 'wordle') return p.answer;
+  if (game === 'strands') return p.spangram;
   return p.title;
 }
 
@@ -195,23 +274,45 @@ export function parseReply(text: string): any[] {
   }
 }
 
+/** Days since 1 Jan 2026 for the date in Sydney at `at` (matches the app's day numbers for Australian players). */
+export function sydneyDay(at: number): number {
+  const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(at));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return Math.round((Date.UTC(get('year'), get('month') - 1, get('day')) - Date.UTC(2026, 0, 1)) / 86400000);
+}
+
+/** The day a run at `now` makes puzzles for: the nightly run (about 11 pm Sydney) makes tomorrow's;
+ *  a run during the day makes today's (or extra ones, if today's daily already exists). */
+export const targetDay = (now: number) => sydneyDay(now + 3 * 3600000);
+
 export interface RunReport {
+  /** the day these puzzles are for */
+  day: number;
   added: number;
   rejected: number;
   failed: string[];
 }
 
+async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<void>) {
+  const queue = items.slice();
+  await Promise.all(Array.from({ length: size }, async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) await run(item);
+  }));
+}
+
 /** One night's run: a few new puzzles for every game in both modes, saved to KV in a single write. */
 export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number; now?: number } = {}): Promise<RunReport> {
-  const perGame = opts.perGame ?? 3;
+  const perGame = opts.perGame ?? 2;
   const now = opts.now ?? Date.now();
-  const day = Math.floor(now / 86400000);
+  const day = targetDay(now);
   const pool: AiPool = JSON.parse((await kv.get(POOL_KEY)) ?? '{"updated":0,"items":[]}');
-  const report: RunReport = { added: 0, rejected: 0, failed: [] };
+  const report: RunReport = { day, added: 0, rejected: 0, failed: [] };
   const jobs = MODES.flatMap((mode) => AI_GAMES.map((game) => ({ mode, game })));
-  // ask for every game at once; each job only touches its own game and mode
-  await Promise.all(
-    jobs.map(async ({ mode, game }) => {
+  // three requests at a time, to stay inside free-tier per-minute limits; each job only touches its own game and mode
+  await inBatches(
+    jobs,
+    3,
+    async ({ mode, game }) => {
       try {
         const seen = new Set(existingKeys(mode, game, pool).map((k) => k.toLowerCase()));
         const reply = await llm(SYSTEM, prompt(game, mode, perGame, [...seen]));
@@ -232,7 +333,7 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
       } catch (e) {
         report.failed.push(`${mode}/${game}: ${e instanceof Error ? e.message : String(e)}`);
       }
-    }),
+    },
   );
   // keep only the newest KEEP per game and mode
   const kept: AiItem[] = [];

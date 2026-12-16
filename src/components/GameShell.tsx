@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
-import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
+import { GAMES, MODE_LABEL, puzzleList } from '../data';
+import { todaysDailyId } from '../lib/dailyId';
 import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats, type GameStats } from '../lib/stats';
-import { formatDate, formatTime, dailyIndex } from '../lib/daily';
+import { formatDate, formatTime } from '../lib/daily';
 import { readJSON, writeJSON } from '../lib/storage';
 import { Modal } from './Modal';
 import { challengeState, pointsFor, useSocial } from '../lib/social';
@@ -137,7 +138,7 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
   if (!open) return null;
   const list = puzzleList(mode, game) as { id: string; title?: string; clue?: string }[];
   const stats = getStats(mode, game);
-  const todayIdx = dailyIndex(list.length);
+  const todayId = todaysDailyId(mode, game);
   return (
     <div className="animate-fade-in fixed inset-0 z-50 bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className="animate-slide-in-right absolute top-0 right-0 flex h-full w-full max-w-sm flex-col border-l border-rule bg-paper shadow-2xl dark:border-rule-dark dark:bg-night-2">
@@ -186,7 +187,7 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
                   <span className="flex-1">
                     <span className="block text-sm font-bold">
                       No. {i + 1}
-                      {i === todayIdx && <span className="ml-2 rounded bg-ink px-1.5 py-0.5 text-[10px] tracking-wider text-white uppercase dark:bg-white dark:text-ink">Today</span>}
+                      {p.id === todayId && <span className="ml-2 rounded bg-ink px-1.5 py-0.5 text-[10px] tracking-wider text-white uppercase dark:bg-white dark:text-ink">Today</span>}
                     </span>
                     <span className="block text-xs text-neutral-500">
                       {result ? (result.won ? 'Solved' : 'Not solved') : inProgress ? 'In progress' : 'Not started'}
@@ -211,7 +212,7 @@ export function GameShell(props: Props) {
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const unlimited = isUnlimited(puzzleId);
+  const unlimited = !isDaily && isUnlimited(puzzleId);
   const [stats, setStats] = useState(() => getStats(mode, game, unlimited));
   const countdown = useCountdown();
 
@@ -285,7 +286,7 @@ export function GameShell(props: Props) {
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 pt-3 text-xs text-neutral-600 dark:text-neutral-400">
         <span className="flex items-center gap-1.5">
           <CalendarDays size={14} />
-          {isAiId(puzzleId) ? (
+          {!isDaily && isAiId(puzzleId) ? (
             <>
               <Sparkles size={14} className="shrink-0" /> <strong className="whitespace-nowrap text-ink dark:text-white">Fresh AI puzzle</strong> · just for fun
             </>
@@ -296,6 +297,7 @@ export function GameShell(props: Props) {
           ) : isDaily ? (
             <>
               <strong className="text-ink dark:text-white">Daily</strong> · {formatDate()}
+              {/^(ai|d)-/.test(puzzleId) && <span className="hidden sm:inline"> · brand new today</span>}
             </>
           ) : (
             <>
@@ -308,7 +310,7 @@ export function GameShell(props: Props) {
             New puzzle
           </button>
         ) : !isDaily ? (
-          <button onClick={() => play(dailyPuzzleId(mode, game))} className="font-semibold underline underline-offset-2">
+          <button onClick={() => play(todaysDailyId(mode, game))} className="font-semibold underline underline-offset-2">
             Go to today’s puzzle
           </button>
         ) : (
@@ -346,13 +348,15 @@ export function GameShell(props: Props) {
         {result && resultText && <div className="mb-5 text-[15px]">{resultText}</div>}
         {result && unlimited && (
           <div className="mb-5 flex items-center gap-2 rounded-lg bg-[#f0eefa] px-4 py-3 text-sm dark:bg-[#2b2740]">
-            <InfinityIcon size={16} /> Unlimited rounds are just for fun. They don’t affect your streak or leaderboards.
+            <InfinityIcon size={16} /> Practice rounds are just for fun. They don’t affect your streak or leaderboards.
           </div>
         )}
         {result && !unlimited && (
           <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#f0eefa] px-4 py-3 text-sm dark:bg-[#2b2740]">
             <strong className="text-lg">+{pointsFor(game, result)} pts</strong>
-            {me ? (
+            {!isDaily ? (
+              <span>Not a daily, so it doesn’t count toward leaderboards.</span>
+            ) : me ? (
               me.groups.length ? (
                 <span className="flex items-center gap-1">
                   <Users size={14} /> Counts towards {me.groups.map((g) => g.name).join(', ')}

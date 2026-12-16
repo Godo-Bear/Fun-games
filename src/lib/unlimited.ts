@@ -20,6 +20,7 @@ import { seededShuffle } from './daily';
 import { removeKeysStartingWith } from './storage';
 import { getStats } from './stats';
 import { aiItem, aiItems, isAiId, nextAiId } from './aiPool';
+import type { AiMiniWords, AiStrandsTheme } from '../../server/aiGen.ts';
 
 export const UNLIMITED_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'];
 
@@ -42,6 +43,8 @@ export const newUnlimitedId = (mode: Mode, game: GameId) => {
 };
 
 export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: number } | null {
+  const d = /^d-(medtech|general)-(wordle|strands|mini)-(\d{1,6})$/.exec(id); // a day's generated daily round
+  if (d) return { mode: d[1] as Mode, game: d[2] as GameId, n: Number(d[3]) };
   if (isAiId(id)) {
     const item = aiItem(id);
     return item ? { mode: item.mode, game: item.game, n: 0 } : null;
@@ -50,7 +53,8 @@ export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: numbe
   return m ? { mode: m[1] as Mode, game: m[2] as GameId, n: Number(m[3]) } : null;
 }
 
-export const isUnlimited = (id: string) => id.startsWith('x-') || isAiId(id);
+/** Rounds outside the archive: unlimited (x-), AI-made (ai-) and generated daily rounds (d-). */
+export const isUnlimited = (id: string) => id.startsWith('x-') || id.startsWith('d-') || isAiId(id);
 
 function wordle(mode: Mode, id: string): WordlePuzzle {
   const set = PUZZLES[mode].wordle;
@@ -89,6 +93,20 @@ function inventors(mode: Mode, id: string): InventorsPuzzle {
 /** A theme from the bank, a random word mix that fills the board, and a freshly generated board. */
 export function unlimitedStrands(mode: Mode, id: string): { puzzle: StrandsPuzzle; layout: StrandsLayout } {
   const rand = strandsRng(strandsHash(id));
+  // an AI-made theme: build its board the same way (several word mixes if one won't lay out)
+  const ai = isAiId(id) ? (aiItem(id)?.puzzle as AiStrandsTheme | undefined) : undefined;
+  if (ai) {
+    for (let tries = 0; tries < 12; tries++) {
+      const words = pickStrandsWords(ai.spangram, ai.words, rand);
+      if (!words) break;
+      const puzzle: StrandsPuzzle = { id, clue: ai.clue, spangram: ai.spangram, words };
+      try {
+        return { puzzle, layout: generateStrandsLayout(puzzle, 150) };
+      } catch {
+        /* try another mix */
+      }
+    }
+  }
   const themes = STRANDS_BANK[mode];
   for (let tries = 0; tries < 20; tries++) {
     const theme = themes[Math.floor(rand() * themes.length)];
@@ -117,11 +135,15 @@ function miniClues(mode: Mode) {
 
 /** A fresh lattice crossword; in MedTech mode the top row is always an IP or medtech word. */
 export function unlimitedMini(mode: Mode, id: string): MiniPuzzle {
-  const { clues, themed } = miniClues(mode);
+  const base = miniClues(mode);
+  // an AI-made word set: its words go first (top row) and join the usual clued words for the rest of the grid
+  const ai = isAiId(id) ? (aiItem(id)?.puzzle as AiMiniWords | undefined) : undefined;
+  const clues = ai ? { ...base.clues, ...ai.clues } : base.clues;
+  const themed = ai ? Object.keys(ai.clues) : base.themed;
   const rand = strandsRng(strandsHash(id));
   const grid = fillLattice(Object.keys(clues), rand, themed) ?? PUZZLES[mode].mini[0].grid;
   const answers = [grid[0], grid[2], grid[4], ...[0, 2, 4].map((c) => grid.map((r) => r[c]).join(''))];
-  return { id, title: 'Unlimited grid', grid, clues: Object.fromEntries(answers.map((w) => [w, clues[w] ?? ''])) };
+  return { id, title: ai?.title ?? 'Unlimited grid', grid, clues: Object.fromEntries(answers.map((w) => [w, clues[w] ?? ''])) };
 }
 
 const normAnswer = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

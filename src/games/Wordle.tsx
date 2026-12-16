@@ -116,7 +116,7 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
           window.setTimeout(() => setShakeRow(false), 600);
           return;
         }
-        if (!isValid(current)) {
+        if (current !== puzzle.answer && !isValid(current)) {
           setShakeRow(true);
           toast('Not in word list');
           window.setTimeout(() => setShakeRow(false), 600);

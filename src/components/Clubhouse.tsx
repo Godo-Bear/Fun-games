@@ -230,7 +230,7 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
         <details className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
           <summary className="cursor-pointer font-semibold">How scoring works</summary>
           <ul className="mt-2 list-disc space-y-0.5 pl-5">
-            <li>Every puzzle you finish (daily or archive, either mode) scores once — your first attempt counts, including ones played before you joined.</li>
+            <li>Only daily puzzles score: one per game, per mode, per day, and your first attempt counts. Practice, archive and “Play more” rounds are just for fun.</li>
             <li>Word game: 70 pts for 1 guess, down to 20 for 6. Groups game & Match: 50 pts minus 10 per mistake.</li>
             <li>Strands: 50 pts minus 10 per hint (min 20). Mini: 60 pts minus 1 per 10 seconds (min 20; 10 if you used Check/Reveal). Clues: 50 pts on clue 1, down to 10 on clue 5.</li>
             <li>No time limit — play whenever you like and climb the table.</li>
@@ -391,7 +391,7 @@ function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
               </div>
             ) : (
               <div className="mb-6 rounded-lg bg-[#f0eefa] p-4 text-sm dark:bg-[#2b2740]">
-                🎯 Every puzzle you finish adds to this leaderboard automatically.{' '}
+                🎯 Every daily puzzle you finish adds to this leaderboard automatically.{' '}
                 <button className="font-semibold underline" onClick={() => go('#/')}>
                   Go play
                 </button>
@@ -490,7 +490,7 @@ function FriendsTab({ me }: { me: Me }) {
   const [username, setUsername] = useState('');
   const [challenging, setChallenging] = useState<FriendSummary | null>(null);
   const { busy, error, run } = useBusy();
-  const ranked = [...me.friends, { id: me.user.id, username: me.user.username, points: Object.values(me.results).reduce((a, r) => a + r.points, 0), solved: Object.values(me.results).filter((r) => r.won).length, played: [] }].sort(
+  const ranked = [...me.friends, { id: me.user.id, username: me.user.username, points: Object.values(me.results).reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0), solved: Object.values(me.results).filter((r) => r.won).length, played: [] }].sort(
     (a, b) => b.points - a.points,
   );
 
@@ -735,7 +735,7 @@ function ProfileTab({ me }: { me: Me }) {
   const [newPw, setNewPw] = useState('');
   const { busy, error, run } = useBusy();
   const results = Object.values(me.results);
-  const points = results.reduce((a, r) => a + r.points, 0);
+  const points = results.reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0); // daily puzzles only
   const list = achievements(me);
   const earned = list.filter((a) => a.got).length;
 
@@ -773,7 +773,7 @@ function ProfileTab({ me }: { me: Me }) {
                 <div className="flex-1 text-sm">
                   <div className="font-bold">{GAMES[g].name[mode]}</div>
                   <div className="text-xs text-neutral-500">
-                    {rs.filter((r) => r.won).length}/{rs.length} won · {rs.reduce((a, r) => a + r.points, 0)} pts
+                    {rs.filter((r) => r.won).length}/{rs.length} won · {rs.reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0)} daily pts
                   </div>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 // Offline test for server/aiGen.ts: a fake model returns good and broken puzzles,
 // and only the good ones should be kept. Run with: node scripts/aiGenTest.ts
-import { runNightly, parseReply, geminiLlm, withFallback, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
+import { runNightly, parseReply, targetDay, geminiLlm, withFallback, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
 import type { KVLike } from '../server/api.ts';
 
 const store = new Map<string, string>();
@@ -11,7 +11,17 @@ const kv: KVLike = {
   list: async () => ({ keys: [], list_complete: true }),
 };
 
-const good = {
+const good: Record<string, any> = {
+  wordle: { answer: 'tonic', blurb: 'Gin and tonic began as a malaria remedy.' },
+  strands: {
+    clue: 'Drawer full of helpers',
+    spangram: 'UTENSILS',
+    words: ['SPATULA', 'WHISK', 'LADLE', 'TONGS', 'GRATER', 'PEELER', 'SIEVE', 'STRAINER', 'MASHER', 'SKEWER', 'TIMER', 'FUNNEL'],
+  },
+  mini: {
+    title: 'Check-up',
+    words: ['HEART', 'BLOOD', 'PULSE', 'NURSE', 'SCALE', 'CHEST', 'SPINE', 'FEVER', 'COUGH', 'LIVER', 'ORGAN', 'TOOTH'].map((w) => ({ answer: w, clue: `Clue number ${w.length}` })),
+  },
   connections: {
     groups: [
       { level: 2, category: 'Things with keys', words: ['PIANO', 'MAP', 'KEYBOARD', 'LOCK'] },
@@ -41,9 +51,12 @@ const good = {
     fact: 'Folding umbrellas date back to ancient China.',
   },
 };
-const bad = {
+const bad: Record<string, any> = {
+  wordle: { answer: 'XQZZY', blurb: 'not a word' },
+  strands: { clue: 'Too few', spangram: 'TOOLS', words: ['HAMMER', 'SAW'] },
+  mini: { title: 'Thin', words: [{ answer: 'HEART', clue: 'Pump' }] },
   connections: { groups: [{ level: 0, category: 'Too few', words: ['A', 'B', 'C', 'D'] }] },
-  inventors: { ...good.inventors, title: 'Leaky', pairs: good.inventors.pairs.map((p, i) => (i === 0 ? { ...p, detail: 'Spencer found it near radar' } : p)) },
+  inventors: { ...good.inventors, title: 'Leaky', pairs: good.inventors.pairs.map((p: any, i: number) => (i === 0 ? { ...p, detail: 'Spencer found it near radar' } : p)) },
   clues: { ...good.clues, answer: 'Bionic ear', clues: ['An ear device', 'b', 'c', 'd', 'e'] },
   claims: { ...good.claims, title: 'Broken chain', parts: ['A thing', 'comprising:', 'a base;', 'a lid;', 'a hinge.'] },
 };
@@ -52,8 +65,8 @@ let calls = 0;
 const fake: Llm = async (system, user) => {
   calls++;
   if (!/JSON only/.test(system)) throw new Error('system prompt missing');
-  const game = /sixteen words/.test(user) ? 'connections' : /five inventions/.test(user) ? 'inventors' : /five clues/.test(user) ? 'clues' : 'claims';
-  if (calls === 8) throw new Error('model offline');
+  const game = /six goes/.test(user) ? 'wordle' : /6-by-8 board/.test(user) ? 'strands' : /mini crossword/.test(user) ? 'mini' : /sixteen words/.test(user) ? 'connections' : /five inventions/.test(user) ? 'inventors' : /five clues/.test(user) ? 'clues' : 'claims';
+  if (calls === 14) throw new Error('model offline');
   // wrapped in a fence with a trailing comma, the way models sometimes reply
   return '```json\n' + JSON.stringify({ puzzles: [good[game], bad[game], good[game]] }).replace(/]}$/, ',]}') + '\n```';
 };
@@ -66,9 +79,13 @@ const fail = (m: string) => {
 const r1 = await runNightly(kv, fake, { now: Date.UTC(2026, 11, 16) });
 console.log('night 1:', r1);
 const pool: AiPool = JSON.parse(store.get(POOL_KEY)!);
-if (r1.added !== 7) fail(`expected 7 added (one per game/mode, last job fails), got ${r1.added}`);
+if (r1.day !== 349) fail(`a run at 11 am Sydney on 16 Dec should make 16 Dec's (day 349) puzzles, got ${r1.day}`);
+if (targetDay(Date.UTC(2026, 11, 16, 12, 7)) !== 350) fail('the 11 pm summer run should make tomorrow’s puzzles');
+if (targetDay(Date.UTC(2026, 5, 16, 12, 7)) !== 167) fail('the 10 pm winter run should make tomorrow’s puzzles');
+if (!pool.items.some((i) => i.id === 'ai-medtech-claims-349-0')) fail('first puzzle of the day should be n = 0 (the daily)');
+if (r1.added !== 13) fail(`expected 13 added (one per game/mode, last job fails), got ${r1.added}`);
 if (r1.failed.length !== 1) fail('expected one failed job');
-if (pool.items.some((i) => i.puzzle.id !== i.id || !/^ai-(medtech|general)-(connections|inventors|clues|claims)-\d+-\d+$/.test(i.id))) fail('bad ids');
+if (pool.items.some((i) => i.puzzle.id !== i.id || !/^ai-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-\d+-\d+$/.test(i.id))) fail('bad ids');
 const conn = pool.items.find((i) => i.game === 'connections')!.puzzle as any;
 if (conn.groups.map((g: any) => g.level).join() !== '0,1,2,3') fail('groups not sorted by level');
 

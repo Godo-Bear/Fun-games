@@ -97,7 +97,8 @@ const PBKDF2_ITERATIONS = 100_000; // the maximum Cloudflare Workers allows
 const GAMES = new Set(['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims']);
 const MODES = new Set(['medtech', 'general']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PUZZLE_ID = /^[a-z]{2}\d{2}$/;
+// archive puzzles (mc01), AI-made puzzles (ai-medtech-claims-349-0) and generated daily rounds (d-general-wordle-349)
+const PUZZLE_ID = /^(?:[a-z]{2}\d{2}|ai-(?:medtech|general)-[a-z]+-\d{1,6}-\d{1,3}|d-(?:medtech|general)-[a-z]+-\d{1,6})$/;
 const DAILY_TTL = 8 * DAY;
 // day numbers count from 1 Jan 2026 in the player's local time; allow for time zones either side of UTC
 const serverDay = () => Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000);
@@ -180,7 +181,8 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
     return {
       id: p.id,
       username: p.username,
-      points: results.reduce((a, r) => a + r.points, 0),
+      // only daily puzzles count toward leaderboard points
+      points: results.reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0),
       solved: results.filter((r) => r.won).length,
       played: Object.keys(p.results),
     };
@@ -449,7 +451,10 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       for (const id of Object.keys(meta.members)) {
         const p = members.find((m) => m.id === id);
         names[id] = { name: p?.username ?? meta.members[id].name, joinedAt: meta.members[id].joinedAt };
-        scores[id] = p ? Object.fromEntries(Object.entries(p.results).map(([k, r]) => [k, { game: r.game, mode: r.mode, points: r.points, won: r.won, at: r.at }])) : {};
+        // group leaderboards count daily puzzles only; practice rounds are just for fun
+        scores[id] = p
+          ? Object.fromEntries(Object.entries(p.results).filter(([, r]) => r.day !== undefined).map(([k, r]) => [k, { game: r.game, mode: r.mode, points: r.points, won: r.won, at: r.at }]))
+          : {};
       }
       return { ...meta, members: names, scores };
     };

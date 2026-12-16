@@ -40,7 +40,8 @@ export function getStats(mode: Mode, game: GameId, unlimited = false): GameStats
 
 /** Records a finished puzzle once. Only today's daily puzzle affects the streak. */
 export function recordResult(mode: Mode, game: GameId, puzzleId: string, result: PuzzleResult, isDaily: boolean) {
-  if (puzzleId.startsWith('x-') || puzzleId.startsWith('ai-')) {
+  // practice rounds outside the archive keep their own stats; today's daily (even an AI-made or generated one) uses the main stats
+  if (!isDaily && /^(x|ai|d)-/.test(puzzleId)) {
     const u = getStats(mode, game, true);
     if (u.results[puzzleId]) return u;
     u.results[puzzleId] = result;

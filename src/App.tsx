@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GameId, Mode } from './data/types';
-import { PUZZLES, dailyPuzzleId, locatePuzzle } from './data';
+import { PUZZLES, locatePuzzle } from './data';
 import { AppContext, type AppCtx } from './lib/app';
 import { readJSON, writeJSON } from './lib/storage';
-import { dailyIndex } from './lib/daily';
 import { ToastProvider } from './components/Toast';
 import { Hub } from './components/Hub';
 import { Clubhouse, type ClubTab } from './components/Clubhouse';
 import { getAuth, pushResults, useSocial } from './lib/social';
 import { Welcome } from './components/Welcome';
-import { refreshAiPool } from './lib/aiPool';
+import { refreshAiPool, AI_POOL_EVENT } from './lib/aiPool';
+import { todaysDailyId } from './lib/dailyId';
+import { todayNumber } from './lib/daily';
 import { parseUnlimited, unlimitedMini, unlimitedPuzzle, unlimitedStrands } from './lib/unlimited';
 import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
 import { Wordle } from './games/Wordle';
@@ -32,7 +33,7 @@ function parseHash(): Route {
 }
 
 /** Strands and Mini rounds are generated after a first paint, so the "building" message shows on slow phones. */
-function UnlimitedBoard({ id, mode, game }: { id: string; mode: Mode; game: 'strands' | 'mini' }) {
+function UnlimitedBoard({ id, mode, game, isDaily }: { id: string; mode: Mode; game: 'strands' | 'mini'; isDaily: boolean }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setReady(true), 30);
@@ -40,16 +41,18 @@ function UnlimitedBoard({ id, mode, game }: { id: string; mode: Mode; game: 'str
   }, []);
   const built = useMemo(() => (ready ? (game === 'strands' ? unlimitedStrands(mode, id) : unlimitedMini(mode, id)) : null), [ready, game, mode, id]);
   if (!built) return <p className="py-24 text-center text-neutral-500">Building a fresh {game === 'strands' ? 'board' : 'grid'}…</p>;
-  const props = { mode, index: -1, isDaily: false };
+  const props = { mode, index: isDaily ? todayNumber() : -1, isDaily };
   if ('layout' in built) return <Strands {...props} puzzle={built.puzzle} layout={built.layout} />;
-  return <Mini {...props} puzzle={built} />;
+  return <Mini {...props} puzzle={isDaily && built.title === 'Unlimited grid' ? { ...built, title: 'Today’s grid' } : built} />;
 }
 
 function GameScreen({ id }: { id: string }) {
   const unl = parseUnlimited(id);
-  if (unl?.game === 'strands' || unl?.game === 'mini') return <UnlimitedBoard id={id} mode={unl.mode} game={unl.game} />;
+  // today's daily is an AI-made puzzle or a round generated for today; any other round is practice
+  const daily = unl ? id === todaysDailyId(unl.mode, unl.game) : false;
+  if (unl?.game === 'strands' || unl?.game === 'mini') return <UnlimitedBoard key={id} id={id} mode={unl.mode} game={unl.game} isDaily={daily} />;
   if (unl) {
-    const props = { mode: unl.mode, index: -1, isDaily: false };
+    const props = { mode: unl.mode, index: daily ? todayNumber() : -1, isDaily: daily };
     const puzzle = unlimitedPuzzle(unl.mode, unl.game, id);
     if (unl.game === 'wordle') return <Wordle {...props} puzzle={puzzle as WordlePuzzle} />;
     if (unl.game === 'connections') return <Connections {...props} puzzle={puzzle as ConnectionsPuzzle} />;
@@ -59,8 +62,7 @@ function GameScreen({ id }: { id: string }) {
   }
   const loc = locatePuzzle(id)!;
   const { mode, game, index } = loc;
-  const list = PUZZLES[mode][game];
-  const isDaily = dailyIndex(list.length) === index;
+  const isDaily = id === todaysDailyId(mode, game);
   const props = { mode, index, isDaily };
   switch (game) {
     case 'wordle':
@@ -87,8 +89,16 @@ export function App() {
   const [dark, setDark] = useState<boolean>(() => readJSON<boolean>('dark', window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
 
   // pick up last night's AI-made puzzles (cached on the device, checked every few hours)
+  const [, setPoolVersion] = useState(0);
   useEffect(() => {
+    const onPool = () => setPoolVersion((v) => v + 1); // today's daily may have just arrived
+    window.addEventListener(AI_POOL_EVENT, onPool);
     refreshAiPool();
+    const t = window.setInterval(() => refreshAiPool(), 5 * 60 * 1000);
+    return () => {
+      window.removeEventListener(AI_POOL_EVENT, onPool);
+      window.clearInterval(t);
+    };
   }, []);
 
   useEffect(() => {
@@ -145,7 +155,7 @@ export function App() {
       toggleDark: () => setDark((d) => !d),
       goHub: () => navigate('#/'),
       play: (id: string) => navigate(`#/play/${id}`),
-      playDaily: (m: Mode, g: GameId) => navigate(`#/play/${dailyPuzzleId(m, g)}`),
+      playDaily: (m: Mode, g: GameId) => navigate(`#/play/${todaysDailyId(m, g)}`),
       go: navigate,
     }),
     [mode, dark, navigate],

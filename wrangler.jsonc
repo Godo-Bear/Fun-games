@@ -16,7 +16,7 @@
   "kv_namespaces": [{ "binding": "GROUPS" }],
   // Cloudflare Workers AI: writes new puzzles each night (free daily allowance, no API key needed).
   "ai": { "binding": "AI" },
-  // Every day at 15:07 UTC = about 2 am in Sydney (1 am in winter).
-  "triggers": { "crons": ["7 15 * * *"] },
+  // Every day at 12:07 UTC = about 11 pm in Sydney (10 pm in winter): makes tomorrow's daily AI puzzles.
+  "triggers": { "crons": ["7 12 * * *"] },
   "observability": { "enabled": true }
 }

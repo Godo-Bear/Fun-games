@@ -5,7 +5,8 @@ import { SocialBanner, SocialNav } from './SocialBanner';
 import { newUnlimitedId } from '../lib/unlimited';
 import type { GameId, Mode } from '../data/types';
 import { ModeToggle } from './ModeToggle';
-import { GAMES, GAME_ORDER, MODE_LABEL, dailyPuzzleId, puzzleList } from '../data';
+import { GAMES, GAME_ORDER, MODE_LABEL, puzzleList } from '../data';
+import { todaysDailyId } from '../lib/dailyId';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats } from '../lib/stats';
 import { formatDate } from '../lib/daily';
@@ -61,7 +62,7 @@ export function Hub() {
           {GAME_ORDER.map((game) => {
             const meta = GAMES[game];
             const list = puzzleList(mode, game) as { id: string }[];
-            const daily = dailyPuzzleId(mode, game);
+            const daily = todaysDailyId(mode, game);
             const stats = getStats(mode, game);
             const todayResult = stats.results[daily];
             const inProgress = !todayResult && readJSON<unknown>(`board:${daily}`, null) !== null;
@@ -114,7 +115,7 @@ export function Hub() {
         </div>
 
         <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-neutral-500 dark:border-rule-dark">
-          Stats, streaks and progress are saved separately for each mode and synced to your account. There’s always another puzzle: once you’ve played the archive, “Play more” serves endless new rounds. An independent fan project inspired by daily newspaper puzzles.
+          Stats, streaks and progress are saved separately for each mode and synced to your account. Each daily puzzle is brand new, made overnight, and only dailies count toward leaderboards. “Play more” is for practice: the archive, then endless new rounds. An independent fan project inspired by daily newspaper puzzles.
         </footer>
       </div>
     </div>
