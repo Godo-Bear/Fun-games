@@ -5,11 +5,11 @@ import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { seededShuffle } from '../lib/daily';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 
 const LEVEL_BG = ['bg-[#f9df6d]', 'bg-[#a0c35a]', 'bg-[#b0c4ef]', 'bg-[#ba81c5]'];
 const LEVEL_EMOJI = ['🟨', '🟩', '🟦', '🟪'];
-const MAX_MISTAKES = 4;
 
 interface Saved {
   order: string[];
@@ -18,6 +18,7 @@ interface Saved {
   history: number[][]; // each guess as the group index of each word
   guessed: string[]; // sorted word keys of every guess, so repeats aren't penalised
   status: 'playing' | 'won' | 'lost';
+  difficulty?: Difficulty;
 }
 
 /** Long single words can't wrap, so scale them to the tile width (a quarter of the board, about 600px max). */
@@ -50,11 +51,14 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
     mistakes: 0,
     history: [],
     guessed: [],
+    difficulty: getDifficulty(),
     status: 'playing',
   }));
   const [selected, setSelected] = useState<string[]>([]);
   const [shake, setShake] = useState(false);
   const [lifting, setLifting] = useState(false);
+  const difficulty = boardDifficulty(saved);
+  const MAX_MISTAKES: number = RULES[difficulty].mistakes;
   const [statsOpen, setStatsOpen] = useState(saved.status !== 'playing');
   const toast = useToast();
 
@@ -81,7 +85,7 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
   const shuffle = () => setSaved((s) => ({ ...s, order: seededShuffle(s.order, Math.random().toString()) }));
 
   const end = (won: boolean, mistakes: number) => {
-    recordResult(mode, 'connections', puzzle.id, { won, score: mistakes }, isDaily);
+    recordResult(mode, 'connections', puzzle.id, { won, score: mistakes, difficulty }, isDaily);
     window.setTimeout(() => setStatsOpen(true), 1600);
   };
 
@@ -168,7 +172,7 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>Select four items and tap <strong>Submit</strong> to check if your guess is correct.</li>
-            <li>Find all four groups without making 4 mistakes!</li>
+            <li>Find all four groups without making {MAX_MISTAKES} mistakes!</li>
           </ul>
           <p className="font-bold">Category examples</p>
           <ul className="list-disc space-y-1 pl-5">

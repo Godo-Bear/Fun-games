@@ -68,6 +68,23 @@ The Workers free plan allows about 1,000 KV writes and 1,000 KV list operations 
 
 To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 
+## Difficulty
+
+Pick **Easy**, **Medium** or **Hard** on the home page. Everyone gets the same puzzle, and the level only changes how much help you get. The level is saved on each board when you start it, so changing it later doesn't affect a puzzle you're halfway through. The default is Medium, which is a bit easier than the original rules. Hard is the original rules.
+
+| Game | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Lodged / Guesswork | 8 guesses | 7 guesses | 6 guesses |
+| Common Knowledge / Common Ground | 6 mistakes | 5 mistakes | 4 mistakes |
+| Brainchild / Brainwave | 6 mistakes | 5 mistakes | 4 mistakes |
+| Sutures / Tangles | hint every word | hint every 2 words | hint every 3 words |
+| The Mini Spec / Bite-Size | Check and Reveal free | Check free | both cost the bonus |
+| Spec Sleuth / Eureka! | 2 extra tries on the last clue | 1 extra try | none |
+| Claim Construction / Claim to Fame | 6 checks | 5 checks | 4 checks |
+| **Points** | 50% | 75% | 100% |
+
+Scores already recorded keep their full points.
+
 ## New AI puzzles every night, and a fresh daily
 
 Every night at about 11 pm Sydney time (12:07 UTC), the Worker asks an AI (**Gemini** if you've added a key, otherwise **Cloudflare Workers AI**) for 2 new puzzles for **every game in both modes**, 28 in all, for the next day. Lodged/Guesswork gets a word and a fact. Sutures/Tangles gets a theme and words, and the app lays out the board. The Mini gets clued words, and the app fills the grid. The other four get complete puzzles. Each one is checked with the same rules as the hand-written puzzles (real words, boards that fill, a working claim chain and so on), repeats are thrown away, and the rest are saved in KV (`ai:pool`, newest 30 per game and mode).

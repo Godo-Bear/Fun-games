@@ -7,6 +7,7 @@ import { Keyboard } from '../components/Keyboard';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { formatTime } from '../lib/daily';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 import { buildEntries, N, type Dir } from '../lib/crossword';
 
@@ -18,6 +19,7 @@ interface Saved {
   seconds: number;
   status: 'playing' | 'solved';
   helped: boolean;
+  difficulty?: Difficulty;
 }
 
 export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mode: Mode; index: number; isDaily: boolean }) {
@@ -30,7 +32,9 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
     seconds: 0,
     status: 'playing',
     helped: false,
+    difficulty: getDifficulty(),
   }));
+  const difficulty = boardDifficulty(saved);
   const firstCell = entries[0]?.cells[0] ?? 0;
   const [cursor, setCursor] = useState(firstCell);
   const [dir, setDir] = useState<Dir>('across');
@@ -73,7 +77,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
       if (correct && saved.status === 'playing') {
         next.status = 'solved';
         setSaved(next);
-        recordResult(mode, 'mini', puzzle.id, { won: true, score: next.seconds, helped: next.helped }, isDaily);
+        recordResult(mode, 'mini', puzzle.id, { won: true, score: next.seconds, helped: next.helped, difficulty }, isDaily);
         toast(`Solved in ${formatTime(next.seconds)}!`, 2200);
         window.setTimeout(() => setStatsOpen(true), 900);
         return;
@@ -204,7 +208,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
         bad++;
       }
     });
-    setSaved({ ...saved, wrong: [...wrong], helped: true });
+    setSaved({ ...saved, wrong: [...wrong], helped: saved.helped || !RULES[difficulty].freeCheck });
     toast(bad ? `${bad} incorrect square${bad > 1 ? 's' : ''}` : 'Looking good so far!');
   };
 
@@ -217,7 +221,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
       if (letters[c] !== solution[c]) revealed.add(c);
       letters[c] = solution[c];
     });
-    applyLetters(letters, { revealed: [...revealed], wrong: saved.wrong.filter((w) => !cells.includes(w)), helped: true });
+    applyLetters(letters, { revealed: [...revealed], wrong: saved.wrong.filter((w) => !cells.includes(w)), helped: saved.helped || !RULES[difficulty].freeReveal });
   };
 
   const resetPuzzle = () => {

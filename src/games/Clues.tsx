@@ -6,6 +6,7 @@ import { clueOptions } from '../lib/unlimited';
 import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 
 const SKIP = '__skip__';
@@ -14,11 +15,15 @@ const norm = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-
 interface Saved {
   guesses: string[];
   status: 'playing' | 'won' | 'lost';
+  difficulty?: Difficulty;
 }
 
 export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const options = useMemo(() => clueOptions(mode), [mode]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing' }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: getDifficulty() }));
+  const difficulty = boardDifficulty(saved);
+  // easier levels get extra guesses once all five clues are showing
+  const maxGuesses = 5 + RULES[difficulty].extraClueGuesses;
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [shake, setShake] = useState(false);
@@ -26,7 +31,7 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
   const inputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const playing = saved.status === 'playing';
-  const shown = playing ? saved.guesses.length + 1 : 5;
+  const shown = playing ? Math.min(5, saved.guesses.length + 1) : 5;
   const used = new Set(saved.guesses);
   const matches = text ? options.filter((o) => norm(o).includes(norm(text)) && !used.has(o)).slice(0, 6) : [];
 
@@ -44,9 +49,9 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
     setText('');
     const guesses = [...saved.guesses, exact];
     if (exact === puzzle.answer) {
-      setSaved({ guesses, status: 'won' });
+      setSaved({ guesses, status: 'won', difficulty });
       toast(['Genius!', 'Brilliant!', 'Impressive!', 'Nice work!', 'Phew!'][guesses.length - 1], 2000);
-      recordResult(mode, 'clues', puzzle.id, { won: true, score: guesses.length }, isDaily);
+      recordResult(mode, 'clues', puzzle.id, { won: true, score: guesses.length, difficulty }, isDaily);
       window.setTimeout(() => setStatsOpen(true), 1500);
       return;
     }
@@ -54,14 +59,14 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
       setShake(true);
       window.setTimeout(() => setShake(false), 500);
     }
-    if (guesses.length >= 5) {
-      setSaved({ guesses, status: 'lost' });
+    if (guesses.length >= maxGuesses) {
+      setSaved({ guesses, status: 'lost', difficulty });
       toast(puzzle.answer, 2500);
-      recordResult(mode, 'clues', puzzle.id, { won: false, score: 6 }, isDaily);
+      recordResult(mode, 'clues', puzzle.id, { won: false, score: maxGuesses + 1, difficulty }, isDaily);
       window.setTimeout(() => setStatsOpen(true), 1800);
     } else {
-      setSaved({ guesses, status: 'playing' });
-      if (exact !== SKIP) toast('Not quite — here’s another clue');
+      setSaved({ guesses, status: 'playing', difficulty });
+      if (exact !== SKIP) toast(guesses.length >= 5 ? `Not quite — ${maxGuesses - guesses.length} more ${maxGuesses - guesses.length === 1 ? 'try' : 'tries'}` : 'Not quite — here’s another clue');
     }
     inputRef.current?.focus();
   };
@@ -69,8 +74,8 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
   const name = GAMES.clues.name[mode];
   const share = playing
     ? null
-    : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/5\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
-      Array.from({ length: 5 }, (_, i) => {
+    : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/${maxGuesses}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
+      Array.from({ length: maxGuesses }, (_, i) => {
         const g = saved.guesses[i];
         if (g === undefined) return '⬜';
         if (g === puzzle.answer) return '🟩';
@@ -104,6 +109,7 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
           <ul className="list-disc space-y-1 pl-5">
             <li>Start typing and pick your answer from the list — spelling won’t trip you up.</li>
             <li>A wrong guess (or a skip) unlocks the next clue.</li>
+            {maxGuesses > 5 && <li>On this level you get {maxGuesses - 5} extra {maxGuesses - 5 === 1 ? 'try' : 'tries'} once the last clue is showing.</li>}
             <li>Solve it on the earliest clue you can. You have five chances.</li>
           </ul>
         </>
@@ -113,7 +119,8 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
         <ol className="space-y-2">
           {puzzle.clues.map((clue, i) => {
             const visible = i < shown;
-            const g = saved.guesses[i];
+            // the last clue lists every guess made on it (easier levels allow extra tries there)
+            const gs = i === 4 ? saved.guesses.slice(4) : saved.guesses[i] !== undefined ? [saved.guesses[i]] : [];
             return (
               <li
                 key={i}
@@ -124,9 +131,14 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
                 <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${visible ? 'bg-[#f2a7b8] text-ink' : 'bg-neutral-200 dark:bg-neutral-800'}`}>{i + 1}</span>
                 <div className="flex-1">
                   {visible ? <p className="text-[15px] leading-snug">{clue}</p> : <p className="flex items-center gap-1.5 text-sm"><Lock size={14} /> Clue {i + 1} — {['hardest', 'tough', 'medium', 'easier', 'easiest'][i]}</p>}
-                  {g !== undefined && (
-                    <p className={`mt-1 text-xs font-semibold ${g === puzzle.answer ? 'text-hit' : g === SKIP ? 'text-neutral-500' : 'text-red-600 line-through'}`}>
+                  {gs.map((g, k) => (
+                    <p key={k} className={`mt-1 text-xs font-semibold ${g === puzzle.answer ? 'text-hit' : g === SKIP ? 'text-neutral-500' : 'text-red-600 line-through'}`}>
                       {g === SKIP ? 'Skipped' : g}
+                    </p>
+                  ))}
+                  {i === 4 && visible && playing && maxGuesses > 5 && (
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {maxGuesses - Math.max(4, saved.guesses.length)} {maxGuesses - Math.max(4, saved.guesses.length) === 1 ? 'try' : 'tries'} left on this clue
                     </p>
                   )}
                 </div>

@@ -1,4 +1,5 @@
 // Client for accounts, friends, challenges and groups (server/api.ts).
+import { POINT_FACTOR } from './difficulty';
 import { useEffect, useState } from 'react';
 import type { GameId, Mode } from '../data/types';
 import { GAME_ORDER, PUZZLES } from '../data';
@@ -73,6 +74,12 @@ export interface GroupView {
 
 /** Points for a finished puzzle (max 70 for a 1-guess word game; most games top out at 50). */
 export function pointsFor(game: GameId, r: PuzzleResult): number {
+  const base = basePoints(game, r);
+  // easier levels allow extra goes, so never let a win drop below 10 before scaling
+  return r.won ? Math.round(Math.max(10, base) * POINT_FACTOR[r.difficulty ?? 'hard']) : 0;
+}
+
+function basePoints(game: GameId, r: PuzzleResult): number {
   switch (game) {
     case 'wordle':
       return r.won ? (7 - r.score) * 10 + 10 : 0; // 1 guess = 70 … 6 guesses = 20

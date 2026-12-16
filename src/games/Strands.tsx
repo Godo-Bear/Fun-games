@@ -6,11 +6,11 @@ import { STRANDS_LAYOUTS } from '../data/strandsLayouts';
 import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 
 const ROWS = 8;
 const COLS = 6;
-const HINT_COST = 3;
 // SVG viewBox units per cell
 const U = 100;
 
@@ -29,6 +29,7 @@ interface Saved {
   bonus: string[]; // non-theme words found
   hintsUsed: number;
   hint: number | null;
+  difficulty?: Difficulty;
 }
 
 const adjacent = (a: number, b: number) => {
@@ -43,7 +44,10 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
   const layout = givenLayout ?? STRANDS_LAYOUTS[puzzle.id];
   const letters = useMemo(() => layout.rows.join('').split(''), [layout]);
   const words = useMemo(() => [puzzle.spangram, ...puzzle.words], [puzzle]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ found: [], log: [], bonus: [], hintsUsed: 0, hint: null }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ found: [], log: [], bonus: [], hintsUsed: 0, hint: null, difficulty: getDifficulty() }));
+  const difficulty = boardDifficulty(saved);
+  /** non-theme words needed per hint */
+  const HINT_COST: number = RULES[difficulty].strandsHintCost;
   const [selection, setSelection] = useState<number[]>([]);
   const [message, setMessage] = useState<{ text: string; tone: 'theme' | 'span' | 'info' } | null>(null);
   const [recent, setRecent] = useState<number | null>(null);
@@ -93,7 +97,7 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
         setRecent(match);
         flash(isSpan ? 'SPANGRAM!' : word, isSpan ? 'span' : 'theme');
         if (found.length === words.length) {
-          recordResult(mode, 'strands', puzzle.id, { won: true, score: saved.hintsUsed }, isDaily);
+          recordResult(mode, 'strands', puzzle.id, { won: true, score: saved.hintsUsed, difficulty }, isDaily);
           window.setTimeout(() => toast('Perfect!'), 400);
           window.setTimeout(() => setStatsOpen(true), 1800);
         }

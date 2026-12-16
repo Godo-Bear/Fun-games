@@ -3,6 +3,7 @@ import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, 
 import type { GameId, Mode } from '../data/types';
 import { GAMES, MODE_LABEL, puzzleList } from '../data';
 import { todaysDailyId } from '../lib/dailyId';
+import { DIFFICULTY_LABEL, useDifficulty, type Difficulty } from '../lib/difficulty';
 import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats, type GameStats } from '../lib/stats';
@@ -32,13 +33,13 @@ interface Props {
 }
 
 const DISTRIBUTION: Record<GameId, { label: string; buckets: string[]; bucket: (score: number) => number } | null> = {
-  wordle: { label: 'Guess distribution', buckets: ['1', '2', '3', '4', '5', '6'], bucket: (s) => s - 1 },
-  connections: { label: 'Mistakes in wins', buckets: ['0', '1', '2', '3'], bucket: (s) => s },
+  wordle: { label: 'Guess distribution', buckets: ['1', '2', '3', '4', '5', '6', '7+'], bucket: (s) => Math.min(6, s - 1) },
+  connections: { label: 'Mistakes in wins', buckets: ['0', '1', '2', '3', '4+'], bucket: (s) => Math.min(4, s) },
   strands: { label: 'Hints used', buckets: ['0', '1', '2', '3+'], bucket: (s) => Math.min(3, s) },
   mini: null,
-  inventors: { label: 'Mistakes in wins', buckets: ['0', '1', '2', '3'], bucket: (s) => s },
-  clues: { label: 'Solved on clue', buckets: ['1', '2', '3', '4', '5'], bucket: (s) => s - 1 },
-  claims: { label: 'Checks used', buckets: ['1', '2', '3', '4'], bucket: (s) => s - 1 },
+  inventors: { label: 'Mistakes in wins', buckets: ['0', '1', '2', '3', '4+'], bucket: (s) => Math.min(4, s) },
+  clues: { label: 'Guesses used', buckets: ['1', '2', '3', '4', '5', '6+'], bucket: (s) => Math.min(5, s - 1) },
+  claims: { label: 'Checks used', buckets: ['1', '2', '3', '4', '5+'], bucket: (s) => Math.min(4, s - 1) },
 };
 
 export async function copyText(text: string): Promise<boolean> {
@@ -213,6 +214,9 @@ export function GameShell(props: Props) {
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
   const [archiveOpen, setArchiveOpen] = useState(false);
   const unlimited = !isDaily && isUnlimited(puzzleId);
+  // the level this board is played on (fixed when it was started; a fresh board uses the current choice)
+  const [chosen] = useDifficulty();
+  const level: Difficulty = readJSON<{ difficulty?: Difficulty } | null>(`board:${puzzleId}`, null)?.difficulty ?? (readJSON<unknown>(`board:${puzzleId}`, null) ? 'hard' : chosen);
   const [stats, setStats] = useState(() => getStats(mode, game, unlimited));
   const countdown = useCountdown();
 
@@ -304,6 +308,9 @@ export function GameShell(props: Props) {
               <strong className="text-ink dark:text-white">Practice</strong> · No. {index + 1}
             </>
           )}
+          <span className="ml-1 shrink-0 rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-ink uppercase dark:bg-neutral-700 dark:text-white" title="Difficulty for this puzzle">
+            {DIFFICULTY_LABEL[level]}
+          </span>
         </span>
         {unlimited ? (
           <button onClick={() => play(newUnlimitedId(mode, game))} className="font-semibold underline underline-offset-2">

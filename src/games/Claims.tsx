@@ -6,9 +6,9 @@ import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { seededShuffle } from '../lib/daily';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 
-export const MAX_CHECKS = 4;
 
 interface Saved {
   /** slot → piece index (or null when empty) */
@@ -18,6 +18,7 @@ interface Saved {
   /** each check: whether every slot was right */
   checks: boolean[][];
   status: 'playing' | 'won' | 'lost';
+  difficulty?: Difficulty;
 }
 
 export function Claims({ puzzle, mode, index, isDaily }: { puzzle: ClaimPuzzle; mode: Mode; index: number; isDaily: boolean }) {
@@ -32,7 +33,10 @@ export function Claims({ puzzle, mode, index, isDaily }: { puzzle: ClaimPuzzle; 
     locked: Array(n).fill(false),
     checks: [],
     status: 'playing',
+    difficulty: getDifficulty(),
   }));
+  const difficulty = boardDifficulty(saved);
+  const MAX_CHECKS: number = RULES[difficulty].claimChecks;
   const [statsOpen, setStatsOpen] = useState(saved.status !== 'playing');
   const [shake, setShake] = useState(false);
   const toast = useToast();
@@ -68,14 +72,14 @@ export function Claims({ puzzle, mode, index, isDaily }: { puzzle: ClaimPuzzle; 
     if (right === n) {
       setSaved({ ...saved, locked: row, checks, status: 'won' });
       toast(checks.length === 1 ? 'Watertight!' : 'Claim allowed!');
-      recordResult(mode, 'claims', puzzle.id, { won: true, score: checks.length }, isDaily);
+      recordResult(mode, 'claims', puzzle.id, { won: true, score: checks.length, difficulty }, isDaily);
       window.setTimeout(() => setStatsOpen(true), 1400);
       return;
     }
     if (checks.length >= MAX_CHECKS) {
-      setSaved({ slots: puzzle.parts.map((_, i) => i), locked: Array(n).fill(true), checks, status: 'lost' });
+      setSaved({ slots: puzzle.parts.map((_, i) => i), locked: Array(n).fill(true), checks, status: 'lost', difficulty });
       toast('Out of checks — here’s the claim');
-      recordResult(mode, 'claims', puzzle.id, { won: false, score: checks.length }, isDaily);
+      recordResult(mode, 'claims', puzzle.id, { won: false, score: checks.length, difficulty }, isDaily);
       window.setTimeout(() => setStatsOpen(true), 2000);
       return;
     }

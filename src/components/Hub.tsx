@@ -5,6 +5,7 @@ import { SocialBanner, SocialNav } from './SocialBanner';
 import { newUnlimitedId } from '../lib/unlimited';
 import type { GameId, Mode } from '../data/types';
 import { ModeToggle } from './ModeToggle';
+import { DifficultyPicker } from './DifficultyPicker';
 import { GAMES, GAME_ORDER, MODE_LABEL, puzzleList } from '../data';
 import { todaysDailyId } from '../lib/dailyId';
 import { useApp } from '../lib/app';
@@ -13,7 +14,7 @@ import { formatDate } from '../lib/daily';
 import { readJSON } from '../lib/storage';
 
 const BLURB: Record<GameId, Record<Mode, string>> = {
-  wordle: { medtech: 'STENT? CLAIM? PRIOR? Crack the term in six goes.', general: 'The classic five-letter brain teaser.' },
+  wordle: { medtech: 'STENT? CLAIM? PRIOR? Crack the term in a handful of goes.', general: 'The classic five-letter brain teaser.' },
   connections: { medtech: 'Sort patent jargon, devices and wordplay into four groups.', general: 'Find the hidden links between sixteen words.' },
   strands: { medtech: 'Stitch the letter board together to reveal a surgical or IP theme.', general: 'Untangle the letter board to reveal the theme.' },
   mini: { medtech: 'A five-by-five crossword with IP Australia flavour.', general: 'A quick five-by-five crossword.' },
@@ -53,6 +54,9 @@ export function Hub() {
           </p>
           <div className="mt-6 flex justify-center">
             <ModeToggle mode={mode} onChange={setMode} />
+          </div>
+          <div className="mt-4">
+            <DifficultyPicker />
           </div>
         </div>
 

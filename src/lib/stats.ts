@@ -1,3 +1,4 @@
+import type { Difficulty } from './difficulty';
 import type { GameId, Mode } from '../data/types';
 import { readJSON, writeJSON } from './storage';
 import { todayNumber } from './daily';
@@ -9,6 +10,8 @@ export interface PuzzleResult {
   /** Mini: solved with Check/Reveal help */
   helped?: boolean;
   day?: number;
+  /** level it was played on (missing = original rules, i.e. Hard) */
+  difficulty?: Difficulty;
 }
 
 export interface GameStats {

@@ -6,9 +6,9 @@ import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { seededShuffle } from '../lib/daily';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 import { recordResult } from '../lib/stats';
 
-const MAX_MISTAKES = 4;
 const PAIR_COLORS = ['bg-[#f9df6d]', 'bg-[#a0c35a]', 'bg-[#b0c4ef]', 'bg-[#ba81c5]', 'bg-[#f6b47b]'];
 
 interface Saved {
@@ -16,11 +16,14 @@ interface Saved {
   mistakes: number;
   log: boolean[];
   status: 'playing' | 'won' | 'lost';
+  difficulty?: Difficulty;
 }
 
 export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsPuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const order = useMemo(() => seededShuffle(puzzle.pairs.map((_, i) => i), puzzle.id + ':inventors'), [puzzle]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ matched: [], mistakes: 0, log: [], status: 'playing' }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ matched: [], mistakes: 0, log: [], status: 'playing', difficulty: getDifficulty() }));
+  const difficulty = boardDifficulty(saved);
+  const MAX_MISTAKES: number = RULES[difficulty].mistakes;
   const [pickInvention, setPickInvention] = useState<number | null>(null);
   const [pickInventor, setPickInventor] = useState<number | null>(null);
   const [wrong, setWrong] = useState<[number, number] | null>(null);
@@ -38,7 +41,7 @@ export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsP
       setSaved({ ...saved, matched, log: [...saved.log, true], status: won ? 'won' : 'playing' });
       if (won) {
         toast(saved.mistakes === 0 ? 'Flawless!' : 'All matched!');
-        recordResult(mode, 'inventors', puzzle.id, { won: true, score: saved.mistakes }, isDaily);
+        recordResult(mode, 'inventors', puzzle.id, { won: true, score: saved.mistakes, difficulty }, isDaily);
         window.setTimeout(() => setStatsOpen(true), 1500);
       }
     } else {
@@ -48,7 +51,7 @@ export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsP
       if (mistakes >= MAX_MISTAKES) {
         setSaved({ ...saved, mistakes, log: [...saved.log, false], status: 'lost' });
         toast('Out of guesses — here are the answers');
-        recordResult(mode, 'inventors', puzzle.id, { won: false, score: mistakes }, isDaily);
+        recordResult(mode, 'inventors', puzzle.id, { won: false, score: mistakes, difficulty }, isDaily);
         window.setTimeout(() => setStatsOpen(true), 2200);
       } else {
         setSaved({ ...saved, mistakes, log: [...saved.log, false] });

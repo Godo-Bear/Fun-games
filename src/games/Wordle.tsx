@@ -7,10 +7,10 @@ import { Keyboard, type KeyState } from '../components/Keyboard';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { recordResult } from '../lib/stats';
+import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
 
 type Mark = 'correct' | 'present' | 'absent';
 const WORD_LEN = 5;
-const MAX_GUESSES = 6;
 const FLIP_STEP = 300;
 const PRAISE = ['Genius', 'Magnificent', 'Impressive', 'Splendid', 'Great', 'Phew'];
 
@@ -71,11 +71,14 @@ function Tile({ letter, mark, delay, animate, bounce }: { letter: string; mark?:
 interface Saved {
   guesses: string[];
   status: 'playing' | 'won' | 'lost';
+  difficulty?: Difficulty;
 }
 
 export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const answer = puzzle.answer.toUpperCase();
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing' }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: getDifficulty() }));
+  const difficulty = boardDifficulty(saved);
+  const MAX_GUESSES: number = RULES[difficulty].wordleGuesses;
   const [current, setCurrent] = useState('');
   const [shakeRow, setShakeRow] = useState(false);
   const [animRow, setAnimRow] = useState<number | null>(null);
@@ -101,9 +104,9 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
 
   const finish = useCallback(
     (won: boolean, guesses: number) => {
-      recordResult(mode, 'wordle', puzzle.id, { won, score: guesses }, isDaily);
+      recordResult(mode, 'wordle', puzzle.id, { won, score: guesses, difficulty }, isDaily);
     },
-    [mode, puzzle.id, isDaily],
+    [mode, puzzle.id, isDaily, difficulty],
   );
 
   const onKey = useCallback(
@@ -128,7 +131,7 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
         const lost = !won && guesses.length >= MAX_GUESSES;
         busy.current = true;
         setAnimRow(row);
-        setSaved({ guesses, status: won ? 'won' : lost ? 'lost' : 'playing' });
+        setSaved({ guesses, status: won ? 'won' : lost ? 'lost' : 'playing', difficulty });
         setCurrent('');
         const revealMs = FLIP_STEP * (WORD_LEN - 1) + 550;
         window.setTimeout(() => {
@@ -173,7 +176,7 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
   const share =
     saved.status === 'playing'
       ? null
-      : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/6\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n\n` +
+      : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/${MAX_GUESSES}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n\n` +
         marks.map((row) => row.map((m) => (m === 'correct' ? '🟩' : m === 'present' ? '🟨' : '⬛')).join('')).join('\n');
 
   const rows = Array.from({ length: MAX_GUESSES }, (_, r) => {
@@ -204,7 +207,7 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
       howTo={
         <>
           <p>
-            Guess the {mode === 'medtech' ? 'IP Australia / medtech' : 'hidden'} word in <strong>6 tries</strong>. Each guess must be a valid 5-letter word.
+            Guess the {mode === 'medtech' ? 'IP Australia / medtech' : 'hidden'} word in <strong>{MAX_GUESSES} tries</strong>. Each guess must be a valid 5-letter word.
           </p>
           <p>The colour of the tiles will change to show how close your guess was.</p>
           <div className="space-y-2">
@@ -231,7 +234,10 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
     >
       <div className="flex flex-1 flex-col items-center justify-between gap-3 pt-3 sm:gap-4 sm:pt-4">
         {/* sized by width and height so the keyboard always fits on a phone */}
-        <div className="grid w-[min(100%,330px,max(200px,calc((100dvh-330px)*0.83)))] grid-rows-6 gap-[5px]">
+        <div
+          className="grid gap-[5px]"
+          style={{ width: `min(100%, 330px, max(${Math.round((200 * 6) / MAX_GUESSES)}px, calc((100dvh - 330px) * ${(5 / MAX_GUESSES).toFixed(3)})))`, gridTemplateRows: `repeat(${MAX_GUESSES}, minmax(0, 1fr))` }}
+        >
           {rows.map((row, r) => (
             <div key={r} className={`grid grid-cols-5 gap-[5px] ${shakeRow && r === saved.guesses.length ? 'animate-shake' : ''}`}>
               {Array.from({ length: WORD_LEN }, (_, i) => (
