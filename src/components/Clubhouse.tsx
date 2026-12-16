@@ -21,7 +21,8 @@ import {
   X,
 } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
-import { GAMES, GAME_ORDER, MODE_LABEL } from '../data';
+import { GAMES, GAME_ORDER } from '../data';
+import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { getStats } from '../lib/stats';
 import {
@@ -165,8 +166,8 @@ export function AuthForm({ reason }: { reason?: ReactNode }) {
 // ---------------------------------------------------------------- groups
 export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?: string; compact?: boolean }) {
   const { mode } = useApp();
-  const [scope, setScope] = useState<'all' | Mode>('all');
-  const rows = useMemo(() => rankGroup(group, scope), [group, scope]);
+  // only MedTech results count now that it's the only mode (older General results are ignored)
+  const rows = useMemo(() => rankGroup(group, 'medtech'), [group]);
   return (
     <div>
       {!compact && (
@@ -174,13 +175,6 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
           <h3 className="flex items-center gap-2 font-serif text-2xl font-black">
             <Trophy size={22} /> Leaderboard
           </h3>
-          <div className="inline-flex rounded-full border border-rule p-0.5 text-xs font-semibold dark:border-rule-dark">
-            {(['all', 'medtech', 'general'] as const).map((s) => (
-              <button key={s} onClick={() => setScope(s)} className={`rounded-full px-3 py-1 ${scope === s ? 'bg-ink text-white dark:bg-white dark:text-ink' : ''}`}>
-                {s === 'all' ? 'All modes' : `${MODE_LABEL[s].emoji} ${MODE_LABEL[s].short}`}
-              </button>
-            ))}
-          </div>
         </div>
       )}
       <div className="overflow-x-auto rounded-lg border border-rule dark:border-rule-dark">
@@ -194,7 +188,9 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
               {!compact &&
                 GAME_ORDER.map((g) => (
                   <th key={g} className="hidden px-2 py-2 text-right md:table-cell" title={GAMES[g].name[mode]}>
-                    <span className="inline-block h-3 w-3 rounded-sm align-middle" style={{ background: GAMES[g].color }} /> {GAMES[g].name[mode].split(' ')[0]}
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded text-ink" style={{ background: GAMES[g].color }}>
+                      <GameIcon game={g} size={16} />
+                    </span>
                   </th>
                 ))}
             </tr>
@@ -433,7 +429,7 @@ function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
 function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onClose: () => void }) {
   const app = useApp();
   const [game, setGame] = useState<GameId>('wordle');
-  const [mode, setMode] = useState<Mode>(app.mode);
+  const mode = app.mode;
   const { busy, error, setError, run } = useBusy();
   useEffect(() => setError(null), [friend, setError]);
   return (
@@ -443,13 +439,6 @@ function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onC
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             You’ll both get the same puzzle — one neither of you has played. Highest points wins. No time limit.
           </p>
-          <div className="grid grid-cols-2 rounded-full border border-rule p-1 text-sm font-semibold dark:border-rule-dark">
-            {(['medtech', 'general'] as const).map((m) => (
-              <button key={m} onClick={() => setMode(m)} className={`rounded-full py-2 ${mode === m ? 'bg-ink text-white dark:bg-white dark:text-ink' : ''}`}>
-                {MODE_LABEL[m].emoji} {MODE_LABEL[m].short}
-              </button>
-            ))}
-          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {GAME_ORDER.map((g) => (
               <button
@@ -458,6 +447,7 @@ function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onC
                 className={`rounded-lg border-2 p-3 text-left text-sm font-bold ${game === g ? 'border-ink dark:border-white' : 'border-transparent'}`}
                 style={{ background: app.dark ? GAMES[g].darkColor : GAMES[g].color, color: '#121213' }}
               >
+                <GameIcon game={g} size={22} className="mb-1" />
                 {GAMES[g].name[mode]}
               </button>
             ))}
@@ -620,7 +610,7 @@ export function ChallengeCard({ c, me, compact }: { c: ChallengeView; me: Me; co
           {c.from === me.user.id ? `You challenged ${c.toName}` : `${c.fromName} challenged you`}
         </div>
         <div className="text-xs text-neutral-600 dark:text-neutral-400">
-          {GAMES[game].name[mode]} · {MODE_LABEL[mode].emoji} {MODE_LABEL[mode].short}
+          {GAMES[game].name[mode]}
           {s.mine && ` · you ${s.mine.points}`}
           {s.theirs && (s.mine || c.status !== 'open') ? ` · ${s.otherName} ${s.theirs.points}` : s.theirs ? ` · ${s.otherName} has played` : ''}
         </div>
@@ -699,7 +689,7 @@ function ChallengesTab({ me }: { me: Me }) {
 
 // ---------------------------------------------------------------- profile
 function achievements(me: Me) {
-  const all = (['medtech', 'general'] as Mode[]).flatMap((mode) => GAME_ORDER.map((game) => ({ mode, game, stats: getStats(mode, game) })));
+  const all = (['medtech'] as Mode[]).flatMap((mode) => GAME_ORDER.map((game) => ({ mode, game, stats: getStats(mode, game) })));
   const results = (game?: GameId) => all.filter((s) => !game || s.game === game).flatMap((s) => Object.values(s.stats.results));
   const won = (game: GameId, test: (score: number, helped?: boolean) => boolean) => results(game).some((r) => r.won && test(r.score, r.helped));
   const total = results().length;
@@ -707,13 +697,13 @@ function achievements(me: Me) {
   return [
     { icon: '📄', name: 'First Filing', desc: 'Finish any puzzle', got: total > 0 },
     { icon: '🎯', name: 'Two-Guess Wonder', desc: 'Solve the word game in 2 guesses or fewer', got: won('wordle', (s) => s <= 2) },
-    { icon: '🧩', name: 'Flawless Connections', desc: 'Solve a Groups puzzle with no mistakes', got: won('connections', (s) => s === 0) },
-    { icon: '🧵', name: 'Spangram Sprint', desc: 'Solve Strands without hints', got: won('strands', (s) => s === 0) },
+    { icon: '🧩', name: 'Flawless Connections', desc: 'Solve Common Knowledge with no mistakes', got: won('connections', (s) => s === 0) },
+    { icon: '🧵', name: 'Spangram Sprint', desc: 'Solve Sutures without hints', got: won('strands', (s) => s === 0) },
     { icon: '⚡', name: 'Speed Filer', desc: 'Finish a Mini in under a minute, unaided', got: won('mini', (s, h) => !h && s <= 60) },
     { icon: '💡', name: 'Eureka Moment', desc: 'Name the invention on the first clue', got: won('clues', (s) => s === 1) },
     { icon: '🤝', name: 'Perfect Match', desc: 'Match every inventor with no mistakes', got: won('inventors', (s) => s === 0) },
     { icon: '🎓', name: 'Renaissance Mind', desc: 'Win every one of the six games', got: GAME_ORDER.every((g) => results(g).some((r) => r.won)) },
-    { icon: '🔀', name: 'Bilingual', desc: 'Play in both modes', got: (['medtech', 'general'] as Mode[]).every((m) => all.some((s) => s.mode === m && s.stats.played > 0)) },
+    { icon: '♾️', name: 'Bottomless', desc: 'Play 10 unlimited rounds', got: GAME_ORDER.reduce((n, g) => n + getStats('medtech', g, true).played, 0) >= 10 },
     { icon: '🔥', name: 'Streak of Three', desc: 'Win a daily 3 days running', got: all.some((s) => s.stats.maxStreak >= 3) },
     { icon: '📚', name: 'Archivist', desc: 'Finish 25 puzzles', got: total >= 25 },
     { icon: '👥', name: 'Team Player', desc: 'Join a group', got: me.groups.length > 0 },

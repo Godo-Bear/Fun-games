@@ -1,6 +1,7 @@
-// Shared puzzle schemas. Add new puzzles to medtechPuzzles.ts / generalPuzzles.ts.
+// Shared puzzle schemas. Add new puzzles to medtechPuzzles.ts.
 
-export type Mode = 'medtech' | 'general';
+// The app used to have a second "general" mode; it was removed, but stats keys keep the mode name.
+export type Mode = 'medtech';
 export type GameId = 'wordle' | 'connections' | 'strands' | 'mini' | 'inventors' | 'clues';
 
 export interface WordlePuzzle {

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Lock, SkipForward } from 'lucide-react';
 import type { CluePuzzle, Mode } from '../data/types';
-import { GAMES, MODE_LABEL, PUZZLES } from '../data';
+import { GAMES, MODE_LABEL } from '../data';
+import { clueOptions } from '../lib/unlimited';
 import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
@@ -16,10 +17,7 @@ interface Saved {
 }
 
 export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mode: Mode; index: number; isDaily: boolean }) {
-  const options = useMemo(() => {
-    const set = new Set([...PUZZLES[mode].clues.map((p) => p.answer), ...PUZZLES[mode].clueDecoys]);
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [mode]);
+  const options = useMemo(() => clueOptions(mode), [mode]);
   const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing' }));
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -71,7 +69,7 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
   const name = GAMES.clues.name[mode];
   const share = playing
     ? null
-    : `${name} No. ${index + 1} ${saved.status === 'won' ? saved.guesses.length : 'X'}/5\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
+    : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/5\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
       Array.from({ length: 5 }, (_, i) => {
         const g = saved.guesses[i];
         if (g === undefined) return '⬜';
@@ -149,9 +147,13 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
               <input
                 ref={inputRef}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setFocused(true);
+                }}
                 onFocus={() => setFocused(true)}
-                onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+                // delay so a tap on a suggestion lands first; only hide if focus really moved away
+                onBlur={() => window.setTimeout(() => setFocused(document.activeElement === inputRef.current), 150)}
                 placeholder="Type an invention…"
                 className="min-w-0 flex-1 rounded-full border border-ink bg-white px-4 py-3 text-base sm:px-5 outline-none focus:ring-2 focus:ring-[#f2a7b8] dark:border-neutral-400 dark:bg-night-2"
                 aria-label="Your guess"

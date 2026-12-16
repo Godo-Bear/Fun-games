@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Infinity as InfinityIcon, Grid2x2, Library, Lightbulb, Moon, Search, Spline, SquareStack, Sun, Type } from 'lucide-react';
+import { Check, Infinity as InfinityIcon, Library, Moon, Sun } from 'lucide-react';
+import { GameIcon } from './GameIcon';
 import { SocialBanner, SocialNav } from './SocialBanner';
 import { UNLIMITED_GAMES, newUnlimitedId } from '../lib/unlimited';
 import type { GameId } from '../data/types';
@@ -8,28 +9,18 @@ import { useApp } from '../lib/app';
 import { displayStreak, getStats } from '../lib/stats';
 import { formatDate } from '../lib/daily';
 import { readJSON } from '../lib/storage';
-import { ModeToggle } from './ModeToggle';
 
-const ICONS: Record<GameId, typeof Type> = {
-  wordle: Type,
-  connections: SquareStack,
-  strands: Spline,
-  mini: Grid2x2,
-  inventors: Lightbulb,
-  clues: Search,
-};
-
-const BLURB: Record<GameId, { medtech: string; general: string }> = {
-  wordle: { medtech: 'STENT? CLAIM? PRIOR? Crack the term in six.', general: 'The classic five-letter brain teaser.' },
-  connections: { medtech: 'Sort patent jargon, devices and wordplay into four groups.', general: 'Find the hidden links between sixteen words.' },
-  strands: { medtech: 'Untangle the board to reveal a surgical or IP theme.', general: 'Untangle the letter board to reveal the theme.' },
-  mini: { medtech: 'A five-by-five filing with IP Australia flavour.', general: 'A quick five-by-five crossword.' },
-  clues: { medtech: 'Five clues, each easier than the last — name the medtech invention.', general: 'Five clues, each easier than the last — name the invention.' },
-  inventors: { medtech: 'Match medical breakthroughs and famous patents to the people behind them.', general: 'Match famous inventions to their creators.' },
+const BLURB: Record<GameId, string> = {
+  wordle: 'STENT? CLAIM? PRIOR? Crack the term in six goes.',
+  connections: 'Sort patent jargon, devices and wordplay into four groups.',
+  strands: 'Stitch the letter board together to reveal a surgical or IP theme.',
+  mini: 'A five-by-five crossword with IP Australia flavour.',
+  inventors: 'Match medical breakthroughs and famous patents to the people behind them.',
+  clues: 'Five clues, each easier than the last — name the medtech invention.',
 };
 
 export function Hub() {
-  const { mode, setMode, dark, toggleDark, play } = useApp();
+  const { mode, dark, toggleDark, play } = useApp();
   const [, force] = useState(0);
   useEffect(() => {
     const r = () => force((n) => n + 1);
@@ -55,11 +46,8 @@ export function Hub() {
         <div className="border-b-4 border-double border-ink py-8 text-center dark:border-neutral-500">
           <h1 className="font-serif text-5xl font-black tracking-tight sm:text-7xl">{MODE_LABEL[mode].masthead}</h1>
           <p className="mt-3 text-sm tracking-[0.2em] text-neutral-600 uppercase dark:text-neutral-400">
-            {mode === 'medtech' ? 'Puzzles for the IP Australia & medtech crowd' : 'Six daily puzzles for curious minds'}
+            Daily puzzles for the IP Australia &amp; medtech crowd
           </p>
-          <div className="mt-6 flex justify-center">
-            <ModeToggle mode={mode} onChange={setMode} />
-          </div>
         </div>
 
         <SocialBanner />
@@ -67,7 +55,6 @@ export function Hub() {
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAME_ORDER.map((game) => {
             const meta = GAMES[game];
-            const Icon = ICONS[game];
             const list = puzzleList(mode, game) as { id: string }[];
             const daily = dailyPuzzleId(mode, game);
             const stats = getStats(mode, game);
@@ -80,11 +67,11 @@ export function Hub() {
                 className="group flex flex-col overflow-hidden rounded-xl border border-rule bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg dark:border-rule-dark dark:bg-night-2"
               >
                 <div className="flex h-36 items-center justify-center" style={{ background: dark ? meta.darkColor : meta.color }}>
-                  <Icon size={64} strokeWidth={1.6} className="text-ink transition-transform duration-300 group-hover:scale-110" />
+                  <GameIcon game={game} size={76} className="text-ink transition-transform duration-300 group-hover:scale-110" />
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h2 className="font-serif text-2xl font-black">{meta.name[mode]}</h2>
-                  <p className="mt-1 flex-1 text-sm text-neutral-600 dark:text-neutral-400">{BLURB[game][mode]}</p>
+                  <p className="mt-1 flex-1 text-sm text-neutral-600 dark:text-neutral-400">{BLURB[game]}</p>
                   <div className="mt-3 flex items-center gap-3 text-xs text-neutral-500">
                     <span>
                       🔥 {displayStreak(stats)} day streak
@@ -111,7 +98,7 @@ export function Hub() {
                     <button
                       onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? list[0].id)}
                       className="flex items-center gap-1.5 rounded-full border border-ink px-4 py-2.5 text-sm font-bold hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
-                      title="Practice an archive puzzle"
+                      title="Practise an archive puzzle"
                     >
                       <Library size={16} /> Practice
                     </button>
@@ -131,7 +118,7 @@ export function Hub() {
         </div>
 
         <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-neutral-500 dark:border-rule-dark">
-          Stats, streaks and progress are saved on this device, separately for each mode — sign in to sync them and play with friends. An independent fan project inspired by daily newspaper puzzles.
+          Stats, streaks and progress are saved on this device and synced to your account, so you can play with friends on any device. An independent fan project inspired by daily newspaper puzzles.
         </footer>
       </div>
     </div>

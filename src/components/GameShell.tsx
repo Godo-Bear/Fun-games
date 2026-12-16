@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
-import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
+import { GAMES, puzzleList, dailyPuzzleId } from '../data';
+import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats, type GameStats } from '../lib/stats';
 import { formatDate, formatTime, dailyIndex } from '../lib/daily';
@@ -192,7 +193,7 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
 
 export function GameShell(props: Props) {
   const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, children } = props;
-  const { goHub, dark, toggleDark, setMode, playDaily, play, go } = useApp();
+  const { goHub, dark, toggleDark, play, go } = useApp();
   const { me } = useSocial();
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
@@ -221,7 +222,6 @@ export function GameShell(props: Props) {
   const nextPuzzle = list.find((p) => !stats.results[p.id] && p.id !== puzzleId);
   const result = stats.results[puzzleId];
   const dist = DISTRIBUTION[game];
-  const otherMode: Mode = mode === 'medtech' ? 'general' : 'medtech';
   const meta = GAMES[game];
   const challenge = me?.challenges.find((c) => c.puzzleId === puzzleId && c.status !== 'declined');
   const cs = challenge && me ? challengeState(challenge, me.user.id) : null;
@@ -236,19 +236,10 @@ export function GameShell(props: Props) {
             <ArrowLeft size={22} />
           </button>
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="h-5 w-5 shrink-0 rounded-sm" style={{ background: dark ? meta.darkColor : meta.color }} aria-hidden />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink" style={{ background: dark ? meta.darkColor : meta.color }} aria-hidden>
+              <GameIcon game={game} size={20} />
+            </span>
             <h1 className="truncate font-serif text-xl font-black sm:text-2xl">{meta.name[mode]}</h1>
-            <button
-              onClick={() => {
-                setMode(otherMode);
-                if (unlimited) play(newUnlimitedId(otherMode, game));
-                else playDaily(otherMode, game);
-              }}
-              className="ml-1 hidden shrink-0 items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs font-semibold hover:border-ink sm:inline-flex dark:border-rule-dark dark:hover:border-neutral-300"
-              title={`Switch to ${MODE_LABEL[otherMode].short}`}
-            >
-              {MODE_LABEL[mode].emoji} {MODE_LABEL[mode].short}
-            </button>
           </div>
           {headerExtra}
           <button onClick={() => setHelpOpen(true)} className={iconBtn} aria-label="How to play">
@@ -335,7 +326,7 @@ export function GameShell(props: Props) {
             {me ? (
               me.groups.length ? (
                 <span className="flex items-center gap-1">
-                  <Users size={14} /> Counts toward {me.groups.map((g) => g.name).join(', ')}
+                  <Users size={14} /> Counts towards {me.groups.map((g) => g.name).join(', ')}
                 </span>
               ) : (
                 <button className="underline" onClick={() => go('#/groups')}>

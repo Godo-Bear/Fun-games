@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, ChevronRight, Globe2, RefreshCw } from 'lucide-react';
-import type { Mode } from '../data/types';
-import { MODE_LABEL } from '../data';
+
 import { useApp } from '../lib/app';
 import { formatDate, todayNumber } from '../lib/daily';
 import { fetchDailyBoard, useSocial, type DailyBoard } from '../lib/social';
@@ -38,17 +37,16 @@ const dateFor = (day: number) => {
   return formatDate(d);
 };
 
-/** Full page: Today / Yesterday, filter by mode. Open to everyone. */
+/** Full page: Today / Yesterday. Open to everyone. */
 export function DailyLeaderboard() {
   const { go } = useApp();
   const { auth } = useSocial();
   const [offset, setOffset] = useState(0);
-  const [scope, setScope] = useState<'all' | Mode>('all');
   const day = todayNumber() - offset;
   const { board, error, reload } = useDailyBoard(day);
   const rows = (board?.entries ?? [])
-    .map((e) => ({ ...e, shown: scope === 'all' ? e.points : e[scope] }))
-    .filter((e) => scope === 'all' || e.shown > 0)
+    .map((e) => ({ ...e, shown: e.medtech }))
+    .filter((e) => e.shown > 0)
     .sort((a, b) => b.shown - a.shown || b.won - a.won);
   const myIndex = auth ? rows.findIndex((r) => r.id === auth.user.id) : -1;
 
@@ -72,13 +70,6 @@ export function DailyLeaderboard() {
           <RefreshCw size={13} />
         </button>
       </p>
-      <div className="mb-4 inline-flex whitespace-nowrap rounded-full border border-rule p-0.5 text-xs font-semibold dark:border-rule-dark">
-        {(['all', 'medtech', 'general'] as const).map((s) => (
-          <button key={s} onClick={() => setScope(s)} className={`rounded-full px-3 py-1 ${scope === s ? 'bg-ink text-white dark:bg-white dark:text-ink' : ''}`}>
-            {s === 'all' ? 'All' : <>{MODE_LABEL[s].emoji} <span className="sm:hidden">{s === 'medtech' ? 'MedTech' : 'General'}</span><span className="hidden sm:inline">{MODE_LABEL[s].short}</span></>}
-          </button>
-        ))}
-      </div>
 
       {!auth && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-[#f0eefa] p-4 text-sm dark:bg-[#2b2740]">
@@ -135,7 +126,7 @@ export function DailyLeaderboard() {
         </div>
       )}
       <p className="mt-3 text-xs text-neutral-500">
-        There are 12 daily puzzles (six games in each mode), so the most anyone can score in a day is about 660 points. The board resets at midnight your time.
+        There are six daily puzzles, so the most anyone can score in a day is about 330 points. The board resets at midnight your time.
       </p>
     </div>
   );

@@ -91,7 +91,17 @@ export function pointsFor(game: GameId, r: PuzzleResult): number {
 
 // ---------- state ----------
 let auth = readJSON<{ token: string; user: AuthUser } | null>('auth', null);
-let me = auth ? readJSON<Me | null>('me', null) : null;
+/** Drops anything left over from the removed General mode (old results and challenges). */
+function onlyCurrentModes(m: Me | null): Me | null {
+  if (!m) return m;
+  return {
+    ...m,
+    results: Object.fromEntries(Object.entries(m.results).filter(([, r]) => r.mode === 'medtech')),
+    challenges: m.challenges.filter((c) => c.mode === 'medtech'),
+  };
+}
+
+let me = auth ? onlyCurrentModes(readJSON<Me | null>('me', null)) : null;
 const EVENT = 'dailyfiling:social';
 const emit = () => window.dispatchEvent(new Event(EVENT));
 
@@ -220,7 +230,7 @@ export const changePassword = (oldPassword: string, newPassword: string) => api(
 // ---------- me & results ----------
 export async function refreshMe() {
   if (!auth) return null;
-  const data = await api<Me>('/me');
+  const data = onlyCurrentModes(await api<Me>('/me'))!;
   me = data;
   writeJSON('me', data);
   // bring results from other devices into this device's stats
@@ -231,7 +241,7 @@ export async function refreshMe() {
 
 function localResults() {
   const out: Record<string, Omit<ServerResult, 'at'>> = {};
-  for (const mode of ['medtech', 'general'] as Mode[])
+  for (const mode of ['medtech'] as Mode[])
     for (const game of GAME_ORDER) {
       const stats = getStats(mode, game);
       for (const [id, r] of Object.entries(stats.results)) out[id] = { game, mode, won: r.won, score: r.score, points: pointsFor(game, r), ...(r.day !== undefined ? { day: r.day } : {}) };

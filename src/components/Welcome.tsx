@@ -3,11 +3,11 @@ import { GAMES, GAME_ORDER, MODE_LABEL } from '../data';
 import { useApp } from '../lib/app';
 import { formatDate } from '../lib/daily';
 import { AuthForm } from './Clubhouse';
-import { ModeToggle } from './ModeToggle';
+import { GameIcon } from './GameIcon';
 
 /** Shown instead of the puzzles until the player signs up or logs in. */
 export function Welcome() {
-  const { mode, setMode, dark, toggleDark, go } = useApp();
+  const { mode, dark, toggleDark, go } = useApp();
   return (
     <div className="min-h-dvh">
       <header className="border-b border-ink dark:border-neutral-600">
@@ -31,17 +31,14 @@ export function Welcome() {
         <div className="border-b-4 border-double border-ink py-8 text-center dark:border-neutral-500">
           <h1 className="font-serif text-5xl font-black tracking-tight sm:text-7xl">{MODE_LABEL[mode].masthead}</h1>
           <p className="mt-3 text-sm tracking-[0.2em] text-neutral-600 uppercase dark:text-neutral-400">
-            {mode === 'medtech' ? 'Puzzles for the IP Australia & medtech crowd' : 'Six daily puzzles for curious minds'}
+            Daily puzzles for the IP Australia &amp; medtech crowd
           </p>
-          <div className="mt-6 flex justify-center">
-            <ModeToggle mode={mode} onChange={setMode} />
-          </div>
         </div>
 
         <div className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Games">
           {GAME_ORDER.map((g) => (
-            <span key={g} className="rounded-full px-3 py-1 text-sm font-bold text-ink" style={{ background: dark ? GAMES[g].darkColor : GAMES[g].color }}>
-              {GAMES[g].name[mode]}
+            <span key={g} className="flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2 text-sm font-bold text-ink" style={{ background: dark ? GAMES[g].darkColor : GAMES[g].color }}>
+              <GameIcon game={g} size={18} /> {GAMES[g].name[mode]}
             </span>
           ))}
         </div>

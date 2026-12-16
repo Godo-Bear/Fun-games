@@ -20,6 +20,13 @@ interface Saved {
   status: 'playing' | 'won' | 'lost';
 }
 
+/** Long single words can't wrap, so scale them to the tile width (a quarter of the board, about 600px max). */
+function tileFit(word: string): React.CSSProperties | undefined {
+  const longest = Math.max(...word.split(/[\s-]/).map((p) => p.length));
+  if (longest < 7) return undefined;
+  return { fontSize: `min(${longest <= 8 ? 18 : longest <= 10 ? 16 : longest <= 12 ? 14 : 12}px, calc((min(100vw, 640px) - 64px) / ${(longest * 2.9).toFixed(1)}))` };
+}
+
 function tileText(word: string) {
   if (word.length <= 7) return 'text-sm sm:text-lg';
   if (word.length <= 10) return 'text-[13px] sm:text-base';
@@ -210,7 +217,7 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
                   key={w}
                   onClick={() => toggle(w)}
                   disabled={!playing}
-                  style={liftIdx >= 0 ? { animationDelay: `${liftIdx * 90}ms` } : undefined}
+                  style={{ ...tileFit(w), ...(liftIdx >= 0 ? { animationDelay: `${liftIdx * 90}ms` } : {}) }}
                   className={`flex h-20 items-center justify-center rounded-md px-1 text-center leading-tight font-bold break-words uppercase transition-colors duration-150 select-none sm:h-24 ${tileText(
                     w,
                   )} ${sel ? 'bg-[#5a594e] text-white dark:bg-[#a8a79c] dark:text-ink' : 'bg-[#efefe6] text-ink dark:bg-[#3a3a3c] dark:text-white'} ${

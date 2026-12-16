@@ -121,6 +121,96 @@ export const medtechPuzzles: PuzzleSet = {
         { level: 3, category: 'HEART___', words: ['BURN', 'BREAK', 'THROB', 'LAND'] },
       ],
     },
+    {
+      id: 'mc11',
+      groups: [
+        { level: 0, category: 'Parts of the eye', words: ['CORNEA', 'IRIS', 'RETINA', 'LENS'] },
+        { level: 1, category: 'Australian IP laws (the ___ Act)', words: ['PATENTS', 'DESIGNS', 'TRADE MARKS', 'COPYRIGHT'] },
+        { level: 2, category: 'Types of hearing device', words: ['BEHIND-THE-EAR', 'IN-THE-EAR', 'IN-THE-CANAL', 'BONE-ANCHORED'] },
+        { level: 3, category: '___ BANK', words: ['BLOOD', 'PIGGY', 'SNOW', 'FOOD'] },
+      ],
+    },
+    {
+      id: 'mc12',
+      groups: [
+        { level: 0, category: 'Bones of the arm and shoulder', words: ['HUMERUS', 'RADIUS', 'ULNA', 'SCAPULA'] },
+        { level: 1, category: 'Places to search for patents', words: ['AUSPAT', 'ESPACENET', 'PATENTSCOPE', 'GOOGLE PATENTS'] },
+        { level: 2, category: 'In a first-aid kit', words: ['BANDAGE', 'ANTISEPTIC', 'TWEEZERS', 'SAFETY PIN'] },
+        { level: 3, category: '___PRINT', words: ['FOOT', 'FINGER', 'BLUE', 'SMALL'] },
+      ],
+    },
+    {
+      id: 'mc13',
+      groups: [
+        { level: 0, category: 'Organs', words: ['LIVER', 'KIDNEY', 'LUNG', 'SPLEEN'] },
+        { level: 1, category: 'International IP bodies and treaties', words: ['WIPO', 'PCT', 'TRIPS', 'PARIS CONVENTION'] },
+        { level: 2, category: 'Dentist’s tools', words: ['DRILL', 'MIRROR', 'PROBE', 'SCALER'] },
+        { level: 3, category: '___ CELL', words: ['STEM', 'PRISON', 'FUEL', 'SOLAR'] },
+      ],
+    },
+    {
+      id: 'mc14',
+      groups: [
+        { level: 0, category: 'Blood vessels', words: ['ARTERY', 'VEIN', 'CAPILLARY', 'VENULE'] },
+        { level: 1, category: 'Visual features a registered design protects', words: ['SHAPE', 'CONFIGURATION', 'PATTERN', 'ORNAMENTATION'] },
+        { level: 2, category: 'Mobility aids', words: ['WALKING FRAME', 'CRUTCHES', 'WHEELCHAIR', 'WALKING STICK'] },
+        { level: 3, category: '___ TEST', words: ['STRESS', 'TURING', 'LITMUS', 'ACID'] },
+      ],
+    },
+    {
+      id: 'mc15',
+      groups: [
+        { level: 0, category: 'Teeth', words: ['MOLAR', 'PREMOLAR', 'INCISOR', 'WISDOM TOOTH'] },
+        { level: 1, category: 'In a clinical trial', words: ['PLACEBO', 'CONTROL GROUP', 'ENDPOINT', 'CONSENT FORM'] },
+        { level: 2, category: 'Ways a patent can end', words: ['LAPSE', 'REVOCATION', 'EXPIRY', 'SURRENDER'] },
+        { level: 3, category: 'Things with a crown', words: ['KING', 'TREE', 'WATCH', 'ANCHOR'] },
+      ],
+    },
+    {
+      id: 'mc16',
+      groups: [
+        { level: 0, category: 'Parts of the brain', words: ['CEREBRUM', 'CEREBELLUM', 'BRAINSTEM', 'HIPPOCAMPUS'] },
+        { level: 1, category: 'Trade mark terms', words: ['CLASS', 'TM', 'DISTINCTIVENESS', 'NON-USE'] },
+        { level: 2, category: 'Kinds of injection', words: ['INTRAVENOUS', 'INTRAMUSCULAR', 'SUBCUTANEOUS', 'INTRADERMAL'] },
+        { level: 3, category: 'Hidden body parts', words: ['ARMADA', 'SHINDIG', 'WHIPPET', 'LEGEND'] },
+      ],
+    },
+    {
+      id: 'mc17',
+      groups: [
+        { level: 0, category: 'Health workers', words: ['NURSE', 'MIDWIFE', 'PARAMEDIC', 'PHARMACIST'] },
+        { level: 1, category: 'Big Australian health companies', words: ['CSL', 'PRO MEDICUS', 'SONIC HEALTHCARE', 'ANSELL'] },
+        { level: 2, category: 'Ways to take a medicine', words: ['ORAL', 'TOPICAL', 'INHALED', 'SUBLINGUAL'] },
+        { level: 3, category: '___ BOX', words: ['BLACK', 'JUKE', 'LUNCH', 'SOAP'] },
+      ],
+    },
+    {
+      id: 'mc18',
+      groups: [
+        { level: 0, category: 'The senses', words: ['SIGHT', 'HEARING', 'TOUCH', 'TASTE'] },
+        { level: 1, category: '___ DATE on a patent', words: ['PRIORITY', 'FILING', 'PUBLICATION', 'GRANT'] },
+        { level: 2, category: 'Dose units', words: ['MILLIGRAM', 'MILLILITRE', 'MICROGRAM', 'INTERNATIONAL UNIT'] },
+        { level: 3, category: '___BONE', words: ['WISH', 'BACK', 'FUNNY', 'LAZY'] },
+      ],
+    },
+    {
+      id: 'mc19',
+      groups: [
+        { level: 0, category: 'Symptoms', words: ['COUGH', 'FEVER', 'RASH', 'NAUSEA'] },
+        { level: 1, category: 'Could count as prior art', words: ['JOURNAL ARTICLE', 'THESIS', 'CONFERENCE TALK', 'EARLIER PATENT'] },
+        { level: 2, category: 'In an intensive care unit', words: ['VENTILATOR', 'MONITOR', 'INFUSION PUMP', 'FEEDING TUBE'] },
+        { level: 3, category: '___ SCREEN', words: ['SUN', 'SMOKE', 'SPLIT', 'SILVER'] },
+      ],
+    },
+    {
+      id: 'mc20',
+      groups: [
+        { level: 0, category: 'Joints', words: ['KNEE', 'ELBOW', 'ANKLE', 'WRIST'] },
+        { level: 1, category: 'Australian Nobel winners in medicine', words: ['FLOREY', 'BURNET', 'ECCLES', 'DOHERTY'] },
+        { level: 2, category: 'Kinds of scan', words: ['PET', 'SPECT', 'DEXA', 'FLUOROSCOPY'] },
+        { level: 3, category: 'DOCTOR’S ___', words: ['NOTE', 'ORDERS', 'BAG', 'CERTIFICATE'] },
+      ],
+    },
   ],
 
   strands: [
