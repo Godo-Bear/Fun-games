@@ -41,7 +41,7 @@ export function getStats(mode: Mode, game: GameId): GameStats {
 export function recordResult(mode: Mode, game: GameId, puzzleId: string, result: PuzzleResult, isDaily: boolean) {
   const s = getStats(mode, game);
   if (s.results[puzzleId]) return s;
-  s.results[puzzleId] = result;
+  s.results[puzzleId] = isDaily ? { ...result, day: todayNumber() } : result;
   s.played += 1;
   if (result.won) s.wins += 1;
   if (isDaily) {

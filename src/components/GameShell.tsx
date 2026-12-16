@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
 import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
 import { useApp } from '../lib/app';
@@ -325,6 +325,11 @@ export function GameShell(props: Props) {
             ) : (
               <button className="underline" onClick={() => go('#/login')}>
                 Sign up to save points & challenge friends
+              </button>
+            )}
+            {isDaily && (
+              <button className="flex items-center gap-1 underline" onClick={() => go('#/daily')}>
+                <Globe2 size={14} /> Today’s leaderboard
               </button>
             )}
             {cs && cs.mine && (

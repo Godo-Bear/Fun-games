@@ -16,7 +16,7 @@ import { Inventors } from './games/Inventors';
 import { Clues } from './games/Clues';
 
 type Route = { screen: 'hub' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
-const TABS: ClubTab[] = ['groups', 'friends', 'challenges', 'profile', 'login'];
+const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login'];
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');

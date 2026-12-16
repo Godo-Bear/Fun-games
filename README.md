@@ -17,6 +17,8 @@ Six NYT-Games-style daily puzzles in two switchable modes, plus player accounts,
 - **Groups:** start a group to get a 6-character code. Friends join with the code (or an invite link). Every puzzle a member finishes scores points on a shared leaderboard. There's no time limit.
 - **Accounts:** sign up with just a username and password (no email). Passwords are hashed with PBKDF2-SHA256. There's no password reset. Signing up keeps the stats already on the device, and logging in on another device brings your results across.
 - **Friends & challenges:** add friends by username, then challenge one to a game. You both get the same puzzle (one neither of you has played), and the higher score wins. Open the Clubhouse from the hub header (Groups · Friends · Challenges · Profile) to see requests, challenges and achievements.
+- **Daily leaderboard:** one public board for everyone, on the hub and at `#/daily`. It ranks the points each signed-in player scored on that day's daily puzzles (all 12, or one mode). You can also view yesterday's board, and anyone can view it without an account.
+- **Groups from before accounts carry over:** when someone signs up or logs in on a device that had joined groups, they're re-joined automatically with the same code, and their scores reappear.
 - Groups, friends and challenges need an account. Solo play works without one.
 
 ## Run locally
@@ -49,7 +51,7 @@ The site is deployed as the **`patent-play`** Worker, set up in `wrangler.jsonc`
 
 **Manual deploy:** `npx wrangler login`, then `npm run deploy`.
 
-The Workers free plan allows about 1,000 KV writes a day. Each finished puzzle by a signed-in player uses about 1–2 writes, so a small team fits comfortably.
+The Workers free plan allows about 1,000 KV writes and 1,000 KV list operations a day. A finished puzzle by a signed-in player uses 1 write, or 2 if it's a daily. The daily leaderboard uses one list call, cached for 30 seconds. A team of a few dozen players fits comfortably. For more, upgrade to Workers Paid ($5/month).
 
 To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 

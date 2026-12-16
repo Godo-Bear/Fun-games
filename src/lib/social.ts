@@ -17,6 +17,12 @@ export interface ServerResult {
   won: boolean;
   score: number;
   at: number;
+  day?: number;
+}
+
+export interface DailyBoard {
+  day: number;
+  entries: { id: string; username: string; points: number; won: number; played: number; medtech: number; general: number }[];
 }
 
 export interface FriendSummary {
@@ -176,6 +182,23 @@ export async function logIn(username: string, password: string) {
   await pushResults();
 }
 
+/** Groups joined before accounts existed were remembered on the device: re-join them under the account. */
+async function carryOverOldGroups() {
+  const old = readJSON<{ code: string }[]>('groups', []);
+  if (!old.length) return;
+  for (const g of old) {
+    if (me?.groups.some((x) => x.code === g.code)) continue;
+    try {
+      await api(`/groups/${g.code}/join`, {});
+    } catch {
+      /* group expired or full */
+    }
+  }
+  removeKey('groups');
+  removeKey('activeGroup');
+  await refreshMe();
+}
+
 export async function logOut() {
   try {
     await api('/auth/logout', {});
@@ -203,7 +226,7 @@ function localResults() {
   for (const mode of ['medtech', 'general'] as Mode[])
     for (const game of GAME_ORDER) {
       const stats = getStats(mode, game);
-      for (const [id, r] of Object.entries(stats.results)) out[id] = { game, mode, won: r.won, score: r.score, points: pointsFor(game, r) };
+      for (const [id, r] of Object.entries(stats.results)) out[id] = { game, mode, won: r.won, score: r.score, points: pointsFor(game, r), ...(r.day !== undefined ? { day: r.day } : {}) };
     }
   return out;
 }
@@ -215,7 +238,11 @@ export async function pushResults() {
   const unsent = Object.fromEntries(Object.entries(local).filter(([id]) => !me?.results[id]));
   if (Object.keys(unsent).length) await api('/me/results', { results: unsent });
   await refreshMe();
+  await carryOverOldGroups();
 }
+
+// ---------- daily leaderboard ----------
+export const fetchDailyBoard = (day: number) => api<DailyBoard>(`/daily/${day}`);
 
 // ---------- friends ----------
 export const sendFriendRequest = async (username: string) => {

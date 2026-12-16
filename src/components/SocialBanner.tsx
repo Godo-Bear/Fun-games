@@ -3,6 +3,7 @@ import { ChevronRight, Plus, Swords, Trophy, UserCircle2, UserPlus, Users } from
 import { useApp } from '../lib/app';
 import { challengeState, fetchGroup, refreshMe, getActiveGroupCode, joinGroup, notificationCount, rankGroup, useSocial, type GroupView } from '../lib/social';
 import { useToast } from './Toast';
+import { DailyBoardCard } from './DailyBoard';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -94,20 +95,21 @@ export function SocialBanner() {
         </div>
       )}
 
+      <div className="grid gap-3 lg:grid-cols-2">
       {group && me ? (
         <button
           onClick={() => go(`#/groups/${group.code}`)}
-          className="group flex w-full flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-[#b4a7d6] to-[#f9df6d] p-5 text-left text-ink shadow-sm transition-shadow hover:shadow-lg"
+          className="group flex w-full items-center gap-4 rounded-xl bg-gradient-to-br from-[#b4a7d6] to-[#f9df6d] p-5 text-left text-ink shadow-sm transition-shadow hover:shadow-lg"
         >
           <Trophy size={40} strokeWidth={1.6} className="shrink-0" />
-          <div className="min-w-40 flex-1">
+          <div className="min-w-0 flex-1">
             <div className="text-xs font-bold tracking-widest uppercase opacity-70">Your group · {group.code}</div>
             <div className="font-serif text-2xl font-black">{group.name}</div>
             <div className="text-sm font-semibold">
               {myRank >= 0 ? `You’re ${MEDALS[myRank] ?? `#${myRank + 1}`} of ${rows.length} with ${rows[myRank].total} pts` : `${rows.length} players`}
             </div>
           </div>
-          <ol className="min-w-48 space-y-0.5 text-sm">
+          <ol className="hidden w-40 shrink-0 space-y-0.5 text-sm sm:block">
             {rows.slice(0, 3).map((r, i) => (
               <li key={r.id} className={`flex justify-between gap-4 ${r.id === me.user.id ? 'font-bold' : ''}`}>
                 <span>
@@ -149,6 +151,8 @@ export function SocialBanner() {
           </button>
         </div>
       )}
+        <DailyBoardCard />
+      </div>
     </div>
   );
 }

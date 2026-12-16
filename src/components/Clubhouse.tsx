@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Crown,
+  Globe2,
   KeyRound,
   LogOut,
   Moon,
@@ -52,8 +53,9 @@ import {
 import { copyText } from './GameShell';
 import { Modal } from './Modal';
 import { useToast } from './Toast';
+import { DailyLeaderboard } from './DailyBoard';
 
-export type ClubTab = 'groups' | 'friends' | 'challenges' | 'profile' | 'login';
+export type ClubTab = 'daily' | 'groups' | 'friends' | 'challenges' | 'profile' | 'login';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const input = 'w-full rounded-full border border-ink bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-[#b4a7d6] dark:border-neutral-500 dark:bg-night-2';
@@ -849,6 +851,7 @@ export function Clubhouse({ tab, code }: { tab: ClubTab; code?: string }) {
   const incoming = me?.incoming.length ?? 0;
   const turns = badge - incoming;
   const tabs: { id: ClubTab; label: string; icon: typeof Users; count?: number }[] = [
+    { id: 'daily', label: 'Today', icon: Globe2 },
     { id: 'groups', label: 'Groups', icon: Users },
     { id: 'friends', label: 'Friends', icon: UserPlus, count: incoming },
     { id: 'challenges', label: 'Challenges', icon: Swords, count: turns },
@@ -856,7 +859,8 @@ export function Clubhouse({ tab, code }: { tab: ClubTab; code?: string }) {
   ];
 
   let body: ReactNode;
-  if (!auth) {
+  if (tab === 'daily') body = <DailyLeaderboard />;
+  else if (!auth) {
     body = (
       <AuthForm
         reason={

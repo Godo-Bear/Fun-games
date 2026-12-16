@@ -5,11 +5,15 @@ import type { Plugin } from 'vite';
 import { handleApi, type KVLike } from './api.ts';
 
 export function devApi(): Plugin {
-  const store = new Map<string, string>();
+  const store = new Map<string, { value: string; metadata?: unknown }>();
   const kv: KVLike = {
-    get: async (k) => store.get(k) ?? null,
-    put: async (k, v) => void store.set(k, v),
+    get: async (k) => store.get(k)?.value ?? null,
+    put: async (k, value, options) => void store.set(k, { value, metadata: options?.metadata }),
     delete: async (k) => void store.delete(k),
+    list: async <M,>({ prefix }: { prefix: string }) => ({
+      keys: [...store.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b)).map(([name, v]) => ({ name, metadata: v.metadata as M })),
+      list_complete: true,
+    }),
   };
   return {
     name: 'dev-api',

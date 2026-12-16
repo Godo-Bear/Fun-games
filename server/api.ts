@@ -11,11 +11,24 @@
 //   challenge:<id>             -> Challenge
 //   group:<CODE>               -> GroupMeta
 //   fail:<lowercase username>  -> failed-login counter (expires after 15 minutes)
+//   dl:<day>:<userId>          -> empty value; metadata holds that player's daily-puzzle totals for the day
+//                                 (read back with a single list call for the global daily leaderboard)
 
 export interface KVLike {
   get(key: string): Promise<string | null>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  put(key: string, value: string, options?: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
   delete(key: string): Promise<void>;
+  list<M = unknown>(options: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string; metadata?: M }[]; list_complete: boolean; cursor?: string }>;
+}
+
+/** Totals stored as KV metadata on dl:<day>:<userId> (must stay under 1 KB). */
+interface DailyMeta {
+  u: string; // username
+  p: number; // points
+  w: number; // solved
+  n: number; // played
+  pm: number; // medtech points
+  pg: number; // general points
 }
 
 interface UserRecord {
@@ -33,6 +46,8 @@ export interface Result {
   won: boolean;
   score: number;
   at: number;
+  /** day number when this was that day's daily puzzle */
+  day?: number;
 }
 
 interface Profile {
@@ -81,6 +96,10 @@ const GAMES = new Set(['wordle', 'connections', 'strands', 'mini', 'inventors', 
 const MODES = new Set(['medtech', 'general']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PUZZLE_ID = /^[a-z]{2}\d{2}$/;
+const DAILY_TTL = 8 * DAY;
+// day numbers count from 1 Jan 2026 in the player's local time; allow for time zones either side of UTC
+const serverDay = () => Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000);
+const boardCache = new Map<number, { at: number; data: unknown }>();
 
 class HttpError extends Error {
   constructor(
@@ -270,11 +289,29 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       const points = Math.round(Number(r.points));
       const score = Number(r.score ?? 0);
       if (!Number.isFinite(points) || points < 0 || points > 100 || !Number.isFinite(score)) continue;
-      me.results[puzzleId] = { game: String(r.game), mode: String(r.mode), points, won: !!r.won, score, at: Date.now() };
+      const day = Number(r.day);
+      const daily = Number.isInteger(day) && Math.abs(day - serverDay()) <= 2;
+      me.results[puzzleId] = { game: String(r.game), mode: String(r.mode), points, won: !!r.won, score, at: Date.now(), ...(daily ? { day } : {}) };
       added.push(puzzleId);
     }
     if (added.length) {
       await put(`profile:${me.id}`, me);
+      // refresh this player's entry on the daily leaderboard for any day just played
+      const days = new Set(added.map((id) => me.results[id].day).filter((d): d is number => d !== undefined));
+      for (const day of days) {
+        const todays = Object.values(me.results).filter((r) => r.day === day);
+        const sum = (rs: Result[]) => rs.reduce((a, r) => a + r.points, 0);
+        const meta: DailyMeta = {
+          u: me.username,
+          p: sum(todays),
+          w: todays.filter((r) => r.won).length,
+          n: todays.length,
+          pm: sum(todays.filter((r) => r.mode === 'medtech')),
+          pg: sum(todays.filter((r) => r.mode === 'general')),
+        };
+        await kv.put(`dl:${day}:${me.id}`, '', { expirationTtl: DAILY_TTL, metadata: meta });
+        boardCache.delete(day);
+      }
       // update any open challenges for these puzzles
       const ids = (await get<string[]>(`chall:${me.id}`)) ?? [];
       for (const id of ids) {
@@ -283,6 +320,30 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       }
     }
     return json({ added: added.length });
+  }
+
+  // ---------- global daily leaderboard (public) ----------
+  if (parts[0] === 'daily' && method === 'GET') {
+    const day = Number(parts[1] ?? serverDay());
+    if (!Number.isInteger(day) || Math.abs(day - serverDay()) > 7) throw new HttpError(400, 'That day’s leaderboard isn’t available');
+    const cached = boardCache.get(day);
+    if (cached && Date.now() - cached.at < 30_000) return json(cached.data);
+    const entries: (DailyMeta & { id: string })[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const res = await kv.list<DailyMeta>({ prefix: `dl:${day}:`, cursor });
+      for (const k of res.keys) if (k.metadata) entries.push({ ...k.metadata, id: k.name.slice(`dl:${day}:`.length) });
+      if (res.list_complete || !res.cursor) break;
+      cursor = res.cursor;
+    }
+    const data = {
+      day,
+      entries: entries
+        .sort((a, b) => b.p - a.p || b.w - a.w || a.u.localeCompare(b.u))
+        .map((e) => ({ id: e.id, username: e.u, points: e.p, won: e.w, played: e.n, medtech: e.pm, general: e.pg })),
+    };
+    boardCache.set(day, { at: Date.now(), data });
+    return json(data);
   }
 
   // ---------- friends ----------
