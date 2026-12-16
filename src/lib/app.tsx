@@ -9,6 +9,8 @@ export interface AppCtx {
   goHub: () => void;
   play: (puzzleId: string) => void;
   playDaily: (mode: Mode, game: GameId) => void;
+  /** Navigate to a hash route, e.g. '#/friends' */
+  go: (hash: string) => void;
 }
 
 export const AppContext = createContext<AppCtx>(null as unknown as AppCtx);

@@ -6,7 +6,8 @@ import { readJSON, writeJSON } from './lib/storage';
 import { dailyIndex } from './lib/daily';
 import { ToastProvider } from './components/Toast';
 import { Hub } from './components/Hub';
-import { Groups } from './components/Groups';
+import { Clubhouse, type ClubTab } from './components/Clubhouse';
+import { getAuth, pushResults } from './lib/social';
 import { Wordle } from './games/Wordle';
 import { Connections } from './games/Connections';
 import { Strands } from './games/Strands';
@@ -14,13 +15,14 @@ import { Mini } from './games/Mini';
 import { Inventors } from './games/Inventors';
 import { Clues } from './games/Clues';
 
-type Route = { screen: 'hub' } | { screen: 'play'; id: string } | { screen: 'groups'; code?: string };
+type Route = { screen: 'hub' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
+const TABS: ClubTab[] = ['groups', 'friends', 'challenges', 'profile', 'login'];
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
   if (a === 'play' && b && locatePuzzle(b)) return { screen: 'play', id: b };
-  if (a === 'groups') return { screen: 'groups', code: b };
+  if (TABS.includes(a as ClubTab)) return { screen: 'club', tab: a as ClubTab, code: a === 'groups' ? b?.toUpperCase() : undefined };
   return { screen: 'hub' };
 }
 
@@ -71,6 +73,20 @@ export function App() {
     }
   }, [route, mode]);
 
+  // sync results & social data when signed in (on load, then every minute)
+  useEffect(() => {
+    const sync = () => {
+      if (getAuth() && document.visibilityState === 'visible') pushResults().catch(() => {});
+    };
+    sync();
+    const t = window.setInterval(sync, 60000);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+
   useEffect(() => {
     writeJSON('mode', mode);
   }, [mode]);
@@ -92,6 +108,7 @@ export function App() {
       goHub: () => navigate('#/'),
       play: (id: string) => navigate(`#/play/${id}`),
       playDaily: (m: Mode, g: GameId) => navigate(`#/play/${dailyPuzzleId(m, g)}`),
+      go: navigate,
     }),
     [mode, dark, navigate],
   );
@@ -101,10 +118,10 @@ export function App() {
       <ToastProvider>
         {route.screen === 'play' ? (
           <GameScreen key={route.id} id={route.id} />
-        ) : route.screen === 'groups' ? (
-          <Groups key={route.code ?? ''} initialCode={route.code} />
+        ) : route.screen === 'club' ? (
+          <Clubhouse key={route.tab + (route.code ?? '')} tab={route.tab} code={route.code} />
         ) : (
-          <Hub onOpenGroups={() => navigate('#/groups')} />
+          <Hub />
         )}
       </ToastProvider>
     </AppContext.Provider>

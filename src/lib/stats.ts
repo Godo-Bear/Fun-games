@@ -1,7 +1,6 @@
 import type { GameId, Mode } from '../data/types';
 import { readJSON, writeJSON } from './storage';
 import { todayNumber } from './daily';
-import { pushResultToGroups } from './groups';
 
 export interface PuzzleResult {
   won: boolean;
@@ -58,8 +57,17 @@ export function recordResult(mode: Mode, game: GameId, puzzleId: string, result:
   }
   writeJSON(key(mode, game), s);
   window.dispatchEvent(new Event('dailyfiling:stats'));
-  pushResultToGroups();
   return s;
+}
+
+/** Adds a result played on another device (no streak change). */
+export function importResult(mode: Mode, game: GameId, puzzleId: string, result: PuzzleResult) {
+  const s = getStats(mode, game);
+  if (s.results[puzzleId]) return;
+  s.results[puzzleId] = result;
+  s.played += 1;
+  if (result.won) s.wins += 1;
+  writeJSON(key(mode, game), s);
 }
 
 /** Streak as it should be displayed today (it lapses if yesterday's daily was missed). */

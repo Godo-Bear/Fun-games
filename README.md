@@ -1,6 +1,6 @@
 # The Daily Filing — daily puzzle suite
 
-Six NYT-Games-style daily puzzles in two switchable modes, plus group play with a shared leaderboard.
+Six NYT-Games-style daily puzzles in two switchable modes, plus player accounts, friends, head-to-head challenges and group leaderboards.
 
 | Game | 🔬 IP Australia & MedTech mode | 🌏 General mode |
 | --- | --- | --- |
@@ -15,6 +15,9 @@ Six NYT-Games-style daily puzzles in two switchable modes, plus group play with 
 - Each game has 10+ handcrafted puzzles per mode, a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
 - Stats, streaks and in-progress boards are saved in `localStorage`, **separately for each mode**. Streaks count daily puzzles only.
 - **Groups:** start a group to get a 6-character code. Friends join with the code (or an invite link). Every puzzle a member finishes scores points on a shared leaderboard. There's no time limit.
+- **Accounts:** sign up with just a username and password (no email). Passwords are hashed with PBKDF2-SHA256. There's no password reset. Signing up keeps the stats already on the device, and logging in on another device brings your results across.
+- **Friends & challenges:** add friends by username, then challenge one to a game. You both get the same puzzle (one neither of you has played), and the higher score wins. Open the Clubhouse from the hub header (Groups · Friends · Challenges · Profile) to see requests, challenges and achievements.
+- Groups, friends and challenges need an account. Solo play works without one.
 
 ## Run locally
 
@@ -23,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Groups work in `npm run dev` too: they use an in-memory store that resets when the dev server restarts.
+Accounts, friends and groups work in `npm run dev` too: they use an in-memory store that resets when the dev server restarts.
 
 ## Scripts
 
@@ -38,13 +41,15 @@ Groups work in `npm run dev` too: they use an in-memory store that resets when t
 
 The site is deployed as the **`patent-play`** Worker, set up in `wrangler.jsonc`:
 
-- `worker/index.ts` serves the built site from `dist/` and the groups API at `/api/groups/*`.
+- `worker/index.ts` serves the built site from `dist/` and the API at `/api/*` (`server/api.ts`: auth, results, friends, challenges, groups).
 - `build.command` runs `npm run build` before every deploy.
 - The `GROUPS` KV binding has no `id`, so `wrangler deploy` **creates the KV namespace automatically** on the first deploy and reuses it after that.
 
 **Git integration (Workers Builds):** connect the repo to the Worker and use branch `main` with deploy command `npx wrangler deploy`. A separate build command is optional, because Wrangler already builds. Each push to `main` deploys.
 
 **Manual deploy:** `npx wrangler login`, then `npm run deploy`.
+
+The Workers free plan allows about 1,000 KV writes a day. Each finished puzzle by a signed-in player uses about 1–2 writes, so a small team fits comfortably.
 
 To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 

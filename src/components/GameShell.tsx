@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
 import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
 import { useApp } from '../lib/app';
@@ -7,6 +7,7 @@ import { displayStreak, getStats, type GameStats } from '../lib/stats';
 import { formatDate, formatTime, dailyIndex } from '../lib/daily';
 import { readJSON, writeJSON } from '../lib/storage';
 import { Modal } from './Modal';
+import { challengeState, pointsFor, useSocial } from '../lib/social';
 import { useToast } from './Toast';
 
 interface Props {
@@ -190,7 +191,8 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
 
 export function GameShell(props: Props) {
   const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, children } = props;
-  const { goHub, dark, toggleDark, setMode, playDaily, play } = useApp();
+  const { goHub, dark, toggleDark, setMode, playDaily, play, go } = useApp();
+  const { me } = useSocial();
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -215,6 +217,8 @@ export function GameShell(props: Props) {
   const dist = DISTRIBUTION[game];
   const otherMode: Mode = mode === 'medtech' ? 'general' : 'medtech';
   const meta = GAMES[game];
+  const challenge = me?.challenges.find((c) => c.puzzleId === puzzleId && c.status !== 'declined');
+  const cs = challenge && me ? challengeState(challenge, me.user.id) : null;
 
   const iconBtn = 'rounded-full p-2 text-ink hover:bg-neutral-200/70 dark:text-neutral-100 dark:hover:bg-neutral-800';
 
@@ -279,6 +283,21 @@ export function GameShell(props: Props) {
         )}
       </div>
 
+      {cs && challenge && (
+        <div className="mx-auto mt-3 w-full max-w-5xl px-4">
+          <button
+            onClick={() => go('#/challenges')}
+            className="flex w-full items-center gap-2 rounded-lg bg-[#fde7d9] px-4 py-2.5 text-left text-sm dark:bg-[#4a2e1f]"
+          >
+            <Swords size={18} className="shrink-0" />
+            <span className="flex-1">
+              <strong>Challenge vs {cs.otherName}</strong> · {cs.yourTurn ? 'your first attempt counts — good luck!' : cs.label}
+              {cs.mine && cs.theirs && ` (${cs.mine.points}–${cs.theirs.points})`}
+            </span>
+          </button>
+        </div>
+      )}
+
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-2 pb-4 sm:px-4">{children}</main>
 
       <Modal open={helpOpen} onClose={closeHelp} title="How to play" wide>
@@ -290,6 +309,31 @@ export function GameShell(props: Props) {
 
       <Modal open={statsOpen} onClose={() => setStatsOpen(false)} title={result ? resultTitle ?? (result.won ? 'Well done!' : 'Next time!') : 'Statistics'} wide>
         {result && resultText && <div className="mb-5 text-[15px]">{resultText}</div>}
+        {result && (
+          <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#f0eefa] px-4 py-3 text-sm dark:bg-[#2b2740]">
+            <strong className="text-lg">+{pointsFor(game, result)} pts</strong>
+            {me ? (
+              me.groups.length ? (
+                <span className="flex items-center gap-1">
+                  <Users size={14} /> Counts toward {me.groups.map((g) => g.name).join(', ')}
+                </span>
+              ) : (
+                <button className="underline" onClick={() => go('#/groups')}>
+                  Join a group to compete with these points
+                </button>
+              )
+            ) : (
+              <button className="underline" onClick={() => go('#/login')}>
+                Sign up to save points & challenge friends
+              </button>
+            )}
+            {cs && cs.mine && (
+              <span className="flex items-center gap-1">
+                <Swords size={14} /> {cs.theirs ? `${cs.label} (${cs.mine.points}–${cs.theirs.points})` : `Challenge sent — waiting for ${cs.otherName}`}
+              </span>
+            )}
+          </div>
+        )}
         <StatsBody stats={stats} game={game} highlight={result?.won && dist ? dist.bucket(result.score) : undefined} />
         {share && (
           <div className="mt-6 flex flex-col gap-3 border-t border-rule pt-5 sm:flex-row sm:items-center dark:border-rule-dark">

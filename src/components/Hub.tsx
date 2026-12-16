@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Grid2x2, Library, Lightbulb, Moon, Search, Spline, SquareStack, Sun, Users, Type } from 'lucide-react';
+import { Check, Grid2x2, Library, Lightbulb, Moon, Search, Spline, SquareStack, Sun, Type } from 'lucide-react';
+import { SocialBanner, SocialNav } from './SocialBanner';
 import type { GameId } from '../data/types';
 import { GAMES, GAME_ORDER, MODE_LABEL, dailyPuzzleId, puzzleList } from '../data';
 import { useApp } from '../lib/app';
@@ -26,7 +27,7 @@ const BLURB: Record<GameId, { medtech: string; general: string }> = {
   inventors: { medtech: 'Match medical breakthroughs and famous patents to the people behind them.', general: 'Match famous inventions to their creators.' },
 };
 
-export function Hub({ onOpenGroups }: { onOpenGroups: () => void }) {
+export function Hub() {
   const { mode, setMode, dark, toggleDark, play } = useApp();
   const [, force] = useState(0);
   useEffect(() => {
@@ -34,20 +35,14 @@ export function Hub({ onOpenGroups }: { onOpenGroups: () => void }) {
     window.addEventListener('dailyfiling:stats', r);
     return () => window.removeEventListener('dailyfiling:stats', r);
   }, []);
-  const activeGroup = readJSON<{ code: string; name: string } | null>('activeGroup', null);
 
   return (
     <div className="min-h-dvh">
       <header className="border-b border-ink dark:border-neutral-600">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-2 text-xs">
-          <span className="font-semibold tracking-wide text-neutral-600 dark:text-neutral-400">{formatDate()}</span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={onOpenGroups}
-              className="flex items-center gap-1.5 rounded-full border border-ink px-3 py-1 font-semibold hover:bg-ink hover:text-white dark:border-neutral-400 dark:hover:bg-white dark:hover:text-ink"
-            >
-              <Users size={14} /> {activeGroup ? activeGroup.name : 'Groups'}
-            </button>
+          <span className="hidden font-semibold tracking-wide text-neutral-600 sm:inline dark:text-neutral-400">{formatDate()}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <SocialNav />
             <button onClick={toggleDark} className="rounded-full p-2 hover:bg-neutral-200 dark:hover:bg-neutral-800" aria-label="Toggle dark mode">
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
@@ -65,6 +60,8 @@ export function Hub({ onOpenGroups }: { onOpenGroups: () => void }) {
             <ModeToggle mode={mode} onChange={setMode} />
           </div>
         </div>
+
+        <SocialBanner />
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAME_ORDER.map((game) => {
@@ -122,18 +119,10 @@ export function Hub({ onOpenGroups }: { onOpenGroups: () => void }) {
               </article>
             );
           })}
-          <article
-            onClick={onOpenGroups}
-            className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-rule p-6 text-center transition-colors hover:border-ink dark:border-rule-dark dark:hover:border-neutral-300"
-          >
-            <Users size={48} strokeWidth={1.5} />
-            <h2 className="font-serif text-2xl font-black">Play with a group</h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">Start a group, share the code, and compete on a shared leaderboard — no time limit.</p>
-          </article>
         </div>
 
         <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-neutral-500 dark:border-rule-dark">
-          Stats, streaks and progress are saved on this device, separately for each mode. An independent fan project inspired by daily newspaper puzzles.
+          Stats, streaks and progress are saved on this device, separately for each mode — sign in to sync them and play with friends. An independent fan project inspired by daily newspaper puzzles.
         </footer>
       </div>
     </div>
