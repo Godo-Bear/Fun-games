@@ -12,7 +12,7 @@ Six NYT-Games-style daily puzzles in two switchable modes, plus player accounts,
 | Guess the invention from 5 ever-easier clues | **Spec Sleuth** | **Eureka!** |
 
 - **MedTech mode** covers IP Australia and the Patents Act 1990, the TGA/ARTG, and Australian medtech (Cochlear, ResMed, CSIRO, spray-on skin…).
-- Each mode has 20 handcrafted puzzles for the word game, Strands, the Mini and the clue game, plus 10 for Connections and the inventor match. Each game has a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
+- Each mode has 30 handcrafted clue-game puzzles, 20 each for the word game, Strands and the Mini, and 10 for Connections and the inventor match. Each game has a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
 - Stats, streaks and in-progress boards are saved in `localStorage`, **separately for each mode**. Streaks count daily puzzles only.
 - **Groups:** start a group to get a 6-character code. Friends join with the code (or an invite link). Every puzzle a member finishes scores points on a shared leaderboard. There's no time limit.
 - **Accounts are required to play.** Signed-out visitors see a sign-up screen. They can still view the daily leaderboard and open group invite links. Accounts use just a username and password (no email). Passwords are hashed with PBKDF2-SHA256. There's no password reset. Signing up keeps the stats already on the device, and logging in on another device brings your results across.
@@ -24,7 +24,7 @@ Six NYT-Games-style daily puzzles in two switchable modes, plus player accounts,
   - the Mini: a new 5×5 lattice crossword each round, filled from about 320 clued words (MedTech rounds always open with an IP/medtech answer);
   - the inventor match: five pairs drawn from 50.
 
-  The clue game stays hand-written (20 per mode), because each puzzle needs five carefully graded clues.
+  The clue game stays hand-written (30 per mode), because each puzzle needs five carefully graded clues.
 - **Phone-friendly:** boards, grids and keyboards shrink to fit the screen height, so the keyboard is never cut off and nothing scrolls sideways, down to a 320px-wide phone.
 - One account per device's progress: if a different person signs in on the same device, the local stats are cleared, and that person's own results load from the server.
 - **Daily leaderboard:** one public board for everyone, on the hub and at `#/daily`. It ranks the points each signed-in player scored on that day's daily puzzles (all 12, or one mode). You can also view yesterday's board, and anyone can view it without an account.
