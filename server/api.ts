@@ -290,7 +290,11 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       const score = Number(r.score ?? 0);
       if (!Number.isFinite(points) || points < 0 || points > 100 || !Number.isFinite(score)) continue;
       const day = Number(r.day);
-      const daily = Number.isInteger(day) && Math.abs(day - serverDay()) <= 2;
+      const daily =
+        Number.isInteger(day) &&
+        Math.abs(day - serverDay()) <= 2 &&
+        // one daily per game and mode per day
+        !Object.values(me.results).some((x) => x.day === day && x.game === r.game && x.mode === r.mode);
       me.results[puzzleId] = { game: String(r.game), mode: String(r.mode), points, won: !!r.won, score, at: Date.now(), ...(daily ? { day } : {}) };
       added.push(puzzleId);
     }

@@ -842,10 +842,12 @@ export function Clubhouse({ tab, code }: { tab: ClubTab; code?: string }) {
       .finally(() => setLoading(false));
   }, [auth, toast]);
 
-  // after signing in from the login page, head to the profile
+  // after signing up or logging in here, head back to the homepage
+  // (except on a group invite link, so the player can join the group they were invited to)
+  const [signedOutOnOpen] = useState(!auth);
   useEffect(() => {
-    if (tab === 'login' && auth) go('#/profile');
-  }, [tab, auth, go]);
+    if (auth && (tab === 'login' || (signedOutOnOpen && !code))) go('#/');
+  }, [tab, auth, code, signedOutOnOpen, go]);
 
   const badge = notificationCount();
   const incoming = me?.incoming.length ?? 0;

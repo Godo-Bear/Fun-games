@@ -55,6 +55,8 @@ export function recordResult(mode: Mode, game: GameId, puzzleId: string, result:
   }
   const s = getStats(mode, game);
   if (s.results[puzzleId]) return s;
+  // only one daily per game per day counts (e.g. if the daily changes after a puzzle-list update)
+  if (isDaily && s.lastDailyDay === todayNumber()) isDaily = false;
   s.results[puzzleId] = isDaily ? { ...result, day: todayNumber() } : result;
   s.played += 1;
   if (result.won) s.wins += 1;

@@ -12,7 +12,7 @@ Six NYT-Games-style daily puzzles in two switchable modes, plus player accounts,
 | Guess the invention from 5 ever-easier clues | **Spec Sleuth** | **Eureka!** |
 
 - **MedTech mode** covers IP Australia and the Patents Act 1990, the TGA/ARTG, and Australian medtech (Cochlear, ResMed, CSIRO, spray-on skin…).
-- Each game has 10+ handcrafted puzzles per mode, a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
+- Each mode has 20 handcrafted puzzles for the word game, Strands, the Mini and the clue game, plus 10 for Connections and the inventor match. Each game has a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
 - Stats, streaks and in-progress boards are saved in `localStorage`, **separately for each mode**. Streaks count daily puzzles only.
 - **Groups:** start a group to get a 6-character code. Friends join with the code (or an invite link). Every puzzle a member finishes scores points on a shared leaderboard. There's no time limit.
 - **Accounts are required to play.** Signed-out visitors see a sign-up screen. They can still view the daily leaderboard and open group invite links. Accounts use just a username and password (no email). Passwords are hashed with PBKDF2-SHA256. There's no password reset. Signing up keeps the stats already on the device, and logging in on another device brings your results across.
