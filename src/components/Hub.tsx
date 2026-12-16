@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Grid2x2, Library, Lightbulb, Moon, Search, Spline, SquareStack, Sun, Type } from 'lucide-react';
+import { Check, Infinity as InfinityIcon, Grid2x2, Library, Lightbulb, Moon, Search, Spline, SquareStack, Sun, Type } from 'lucide-react';
 import { SocialBanner, SocialNav } from './SocialBanner';
+import { UNLIMITED_GAMES, newUnlimitedId } from '../lib/unlimited';
 import type { GameId } from '../data/types';
 import { GAMES, GAME_ORDER, MODE_LABEL, dailyPuzzleId, puzzleList } from '../data';
 import { useApp } from '../lib/app';
@@ -115,6 +116,14 @@ export function Hub() {
                       <Library size={16} /> Practice
                     </button>
                   </div>
+                  {UNLIMITED_GAMES.includes(game) && (
+                    <button
+                      onClick={() => play(newUnlimitedId(mode, game))}
+                      className="mt-2 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-bold hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    >
+                      <InfinityIcon size={16} /> Unlimited play
+                    </button>
+                  )}
                 </div>
               </article>
             );

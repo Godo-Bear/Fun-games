@@ -91,7 +91,7 @@ const ErrorBox = ({ error }: { error: string | null }) =>
   error ? <div className="my-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{error}</div> : null;
 
 // ---------------------------------------------------------------- auth
-function AuthForm({ reason }: { reason?: ReactNode }) {
+export function AuthForm({ reason }: { reason?: ReactNode }) {
   const [tab, setTab] = useState<'signup' | 'login'>('signup');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

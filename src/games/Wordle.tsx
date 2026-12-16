@@ -173,7 +173,7 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
   const share =
     saved.status === 'playing'
       ? null
-      : `${name} No. ${index + 1} ${saved.status === 'won' ? saved.guesses.length : 'X'}/6\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n\n` +
+      : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`} ${saved.status === 'won' ? saved.guesses.length : 'X'}/6\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n\n` +
         marks.map((row) => row.map((m) => (m === 'correct' ? '🟩' : m === 'present' ? '🟨' : '⬛')).join('')).join('\n');
 
   const rows = Array.from({ length: MAX_GUESSES }, (_, r) => {

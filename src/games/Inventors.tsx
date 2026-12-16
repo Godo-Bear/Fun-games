@@ -76,7 +76,7 @@ export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsP
   const name = GAMES.inventors.name[mode];
   const share = playing
     ? null
-    : `${name} No. ${index + 1}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n${saved.log.map((ok) => (ok ? '✅' : '❌')).join('')}\n${saved.matched.length}/${puzzle.pairs.length} matched · ${saved.mistakes} mistake${saved.mistakes === 1 ? '' : 's'}`;
+    : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n${saved.log.map((ok) => (ok ? '✅' : '❌')).join('')}\n${saved.matched.length}/${puzzle.pairs.length} matched · ${saved.mistakes} mistake${saved.mistakes === 1 ? '' : 's'}`;
 
   const base = 'w-full rounded-lg border px-3 py-2.5 text-left transition-all duration-150 select-none';
 

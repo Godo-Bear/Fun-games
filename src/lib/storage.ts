@@ -19,6 +19,15 @@ export function writeJSON(key: string, value: unknown) {
   }
 }
 
+/** Removes every key whose name (after the prefix) starts with one of these. */
+export function removeKeysStartingWith(...starts: string[]) {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX) && starts.some((s) => k.slice(PREFIX.length).startsWith(s))) localStorage.removeItem(k);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function removeKey(key: string) {
   try {
     localStorage.removeItem(PREFIX + key);

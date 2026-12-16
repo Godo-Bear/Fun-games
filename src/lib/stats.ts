@@ -31,14 +31,28 @@ const empty = (): GameStats => ({
   results: {},
 });
 
-const key = (mode: Mode, game: GameId) => `stats:${mode}:${game}`;
+/** Unlimited rounds keep separate stats so they never touch streaks or leaderboards. */
+const key = (mode: Mode, game: GameId, unlimited = false) => `${unlimited ? 'ustats' : 'stats'}:${mode}:${game}`;
 
-export function getStats(mode: Mode, game: GameId): GameStats {
-  return { ...empty(), ...readJSON<GameStats>(key(mode, game), empty()) };
+export function getStats(mode: Mode, game: GameId, unlimited = false): GameStats {
+  return { ...empty(), ...readJSON<GameStats>(key(mode, game, unlimited), empty()) };
 }
 
 /** Records a finished puzzle once. Only today's daily puzzle affects the streak. */
 export function recordResult(mode: Mode, game: GameId, puzzleId: string, result: PuzzleResult, isDaily: boolean) {
+  if (puzzleId.startsWith('x-')) {
+    const u = getStats(mode, game, true);
+    if (u.results[puzzleId]) return u;
+    u.results[puzzleId] = result;
+    // keep the last 200 rounds for the distribution chart
+    const ids = Object.keys(u.results);
+    for (const id of ids.slice(0, Math.max(0, ids.length - 200))) delete u.results[id];
+    u.played += 1;
+    if (result.won) u.wins += 1;
+    writeJSON(key(mode, game, true), u);
+    window.dispatchEvent(new Event('dailyfiling:unlimited'));
+    return u;
+  }
   const s = getStats(mode, game);
   if (s.results[puzzleId]) return s;
   s.results[puzzleId] = isDaily ? { ...result, day: todayNumber() } : result;

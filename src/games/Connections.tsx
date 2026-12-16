@@ -129,7 +129,7 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
   const name = GAMES.connections.name[mode];
   const share = playing
     ? null
-    : `${name} No. ${index + 1}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
+    : `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\n` +
       saved.history.map((h) => h.map((g) => LEVEL_EMOJI[puzzle.groups[g].level]).join('')).join('\n');
 
   return (

@@ -7,7 +7,10 @@ import { dailyIndex } from './lib/daily';
 import { ToastProvider } from './components/Toast';
 import { Hub } from './components/Hub';
 import { Clubhouse, type ClubTab } from './components/Clubhouse';
-import { getAuth, pushResults } from './lib/social';
+import { getAuth, pushResults, useSocial } from './lib/social';
+import { Welcome } from './components/Welcome';
+import { parseUnlimited, unlimitedPuzzle } from './lib/unlimited';
+import type { ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
 import { Wordle } from './games/Wordle';
 import { Connections } from './games/Connections';
 import { Strands } from './games/Strands';
@@ -21,12 +24,20 @@ const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
-  if (a === 'play' && b && locatePuzzle(b)) return { screen: 'play', id: b };
+  if (a === 'play' && b && (locatePuzzle(b) || parseUnlimited(b))) return { screen: 'play', id: b };
   if (TABS.includes(a as ClubTab)) return { screen: 'club', tab: a as ClubTab, code: a === 'groups' ? b?.toUpperCase() : undefined };
   return { screen: 'hub' };
 }
 
 function GameScreen({ id }: { id: string }) {
+  const unl = parseUnlimited(id);
+  if (unl) {
+    const props = { mode: unl.mode, index: -1, isDaily: false };
+    const puzzle = unlimitedPuzzle(unl.mode, unl.game, id);
+    if (unl.game === 'wordle') return <Wordle {...props} puzzle={puzzle as WordlePuzzle} />;
+    if (unl.game === 'connections') return <Connections {...props} puzzle={puzzle as ConnectionsPuzzle} />;
+    return <Inventors {...props} puzzle={puzzle as InventorsPuzzle} />;
+  }
   const loc = locatePuzzle(id)!;
   const { mode, game, index } = loc;
   const list = PUZZLES[mode][game];
@@ -50,6 +61,7 @@ function GameScreen({ id }: { id: string }) {
 
 export function App() {
   const [route, setRoute] = useState<Route>(parseHash);
+  const { auth } = useSocial();
   const [mode, setModeState] = useState<Mode>(() => readJSON<Mode>('mode', 'medtech'));
   const [dark, setDark] = useState<boolean>(() => readJSON<boolean>('dark', window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
 
@@ -68,7 +80,7 @@ export function App() {
   // keep the selected mode in step with the puzzle being played
   useEffect(() => {
     if (route.screen === 'play') {
-      const loc = locatePuzzle(route.id);
+      const loc = locatePuzzle(route.id) ?? parseUnlimited(route.id);
       if (loc && loc.mode !== mode) setModeState(loc.mode);
     }
   }, [route, mode]);
@@ -116,7 +128,9 @@ export function App() {
   return (
     <AppContext.Provider value={ctx}>
       <ToastProvider>
-        {route.screen === 'play' ? (
+        {!auth && route.screen !== 'club' ? (
+          <Welcome />
+        ) : route.screen === 'play' ? (
           <GameScreen key={route.id} id={route.id} />
         ) : route.screen === 'club' ? (
           <Clubhouse key={route.tab + (route.code ?? '')} tab={route.tab} code={route.code} />

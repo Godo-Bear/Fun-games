@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
 import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
 import { useApp } from '../lib/app';
@@ -8,6 +8,7 @@ import { formatDate, formatTime, dailyIndex } from '../lib/daily';
 import { readJSON, writeJSON } from '../lib/storage';
 import { Modal } from './Modal';
 import { challengeState, pointsFor, useSocial } from '../lib/social';
+import { isUnlimited, newUnlimitedId } from '../lib/unlimited';
 import { useToast } from './Toast';
 
 interface Props {
@@ -196,15 +197,20 @@ export function GameShell(props: Props) {
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [stats, setStats] = useState(() => getStats(mode, game));
+  const unlimited = isUnlimited(puzzleId);
+  const [stats, setStats] = useState(() => getStats(mode, game, unlimited));
   const countdown = useCountdown();
 
   useEffect(() => {
-    const refresh = () => setStats(getStats(mode, game));
+    const refresh = () => setStats(getStats(mode, game, unlimited));
     refresh();
     window.addEventListener('dailyfiling:stats', refresh);
-    return () => window.removeEventListener('dailyfiling:stats', refresh);
-  }, [mode, game, statsOpen]);
+    window.addEventListener('dailyfiling:unlimited', refresh);
+    return () => {
+      window.removeEventListener('dailyfiling:stats', refresh);
+      window.removeEventListener('dailyfiling:unlimited', refresh);
+    };
+  }, [mode, game, statsOpen, unlimited]);
 
   const closeHelp = () => {
     setHelpOpen(false);
@@ -235,7 +241,8 @@ export function GameShell(props: Props) {
             <button
               onClick={() => {
                 setMode(otherMode);
-                playDaily(otherMode, game);
+                if (unlimited) play(newUnlimitedId(otherMode, game));
+                else playDaily(otherMode, game);
               }}
               className="ml-1 hidden shrink-0 items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs font-semibold hover:border-ink sm:inline-flex dark:border-rule-dark dark:hover:border-neutral-300"
               title={`Switch to ${MODE_LABEL[otherMode].short}`}
@@ -262,7 +269,11 @@ export function GameShell(props: Props) {
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 pt-3 text-xs text-neutral-600 dark:text-neutral-400">
         <span className="flex items-center gap-1.5">
           <CalendarDays size={14} />
-          {isDaily ? (
+          {unlimited ? (
+            <>
+              <InfinityIcon size={14} /> <strong className="text-ink dark:text-white">Unlimited</strong> · round {stats.played + (result ? 0 : 1)} · just for fun
+            </>
+          ) : isDaily ? (
             <>
               <strong className="text-ink dark:text-white">Daily</strong> · {formatDate()}
             </>
@@ -272,7 +283,11 @@ export function GameShell(props: Props) {
             </>
           )}
         </span>
-        {!isDaily ? (
+        {unlimited ? (
+          <button onClick={() => play(newUnlimitedId(mode, game))} className="font-semibold underline underline-offset-2">
+            New puzzle
+          </button>
+        ) : !isDaily ? (
           <button onClick={() => play(dailyPuzzleId(mode, game))} className="font-semibold underline underline-offset-2">
             Go to today’s puzzle
           </button>
@@ -309,7 +324,12 @@ export function GameShell(props: Props) {
 
       <Modal open={statsOpen} onClose={() => setStatsOpen(false)} title={result ? resultTitle ?? (result.won ? 'Well done!' : 'Next time!') : 'Statistics'} wide>
         {result && resultText && <div className="mb-5 text-[15px]">{resultText}</div>}
-        {result && (
+        {result && unlimited && (
+          <div className="mb-5 flex items-center gap-2 rounded-lg bg-[#f0eefa] px-4 py-3 text-sm dark:bg-[#2b2740]">
+            <InfinityIcon size={16} /> Unlimited rounds are just for fun. They don’t affect your streak or leaderboards.
+          </div>
+        )}
+        {result && !unlimited && (
           <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#f0eefa] px-4 py-3 text-sm dark:bg-[#2b2740]">
             <strong className="text-lg">+{pointsFor(game, result)} pts</strong>
             {me ? (
@@ -359,7 +379,18 @@ export function GameShell(props: Props) {
             </button>
           </div>
         )}
-        {result && nextPuzzle && (
+        {result && unlimited && (
+          <button
+            onClick={() => {
+              setStatsOpen(false);
+              play(newUnlimitedId(mode, game));
+            }}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 font-bold text-white dark:bg-white dark:text-ink"
+          >
+            <InfinityIcon size={18} /> Next round
+          </button>
+        )}
+        {result && !unlimited && nextPuzzle && (
           <button
             onClick={() => {
               setStatsOpen(false);

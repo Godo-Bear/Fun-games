@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { GameId, Mode } from '../data/types';
 import { GAME_ORDER, PUZZLES } from '../data';
-import { readJSON, removeKey, writeJSON } from './storage';
+import { readJSON, removeKey, removeKeysStartingWith, writeJSON } from './storage';
 import { getStats, importResult, type PuzzleResult } from './stats';
 
 export interface AuthUser {
@@ -164,6 +164,14 @@ function signOutLocally() {
 
 // ---------- auth ----------
 function startSession(res: { token: string; user: AuthUser }) {
+  // progress on this device belongs to one account: if someone else signs in, start them fresh
+  // (their own results then come back from the server). Progress from before accounts is adopted.
+  const owner = readJSON<string | null>('owner', null);
+  if (owner && owner !== res.user.id) {
+    removeKeysStartingWith('stats:', 'board:', 'me', 'groups', 'activeGroup');
+    me = null;
+  }
+  writeJSON('owner', res.user.id);
   auth = res;
   writeJSON('auth', res);
   // keep the device's player id in step with the account
