@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Check, Infinity as InfinityIcon, Library, Moon, Sun } from 'lucide-react';
+import { Check, Infinity as InfinityIcon, Moon, Sun } from 'lucide-react';
 import { GameIcon } from './GameIcon';
 import { SocialBanner, SocialNav } from './SocialBanner';
-import { UNLIMITED_GAMES, newUnlimitedId } from '../lib/unlimited';
-import type { GameId } from '../data/types';
+import { newUnlimitedId } from '../lib/unlimited';
+import type { GameId, Mode } from '../data/types';
+import { ModeToggle } from './ModeToggle';
 import { GAMES, GAME_ORDER, MODE_LABEL, dailyPuzzleId, puzzleList } from '../data';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats } from '../lib/stats';
 import { formatDate } from '../lib/daily';
 import { readJSON } from '../lib/storage';
 
-const BLURB: Record<GameId, string> = {
-  wordle: 'STENT? CLAIM? PRIOR? Crack the term in six goes.',
-  connections: 'Sort patent jargon, devices and wordplay into four groups.',
-  strands: 'Stitch the letter board together to reveal a surgical or IP theme.',
-  mini: 'A five-by-five crossword with IP Australia flavour.',
-  inventors: 'Match medical breakthroughs and famous patents to the people behind them.',
-  clues: 'Five clues, each easier than the last — name the medtech invention.',
+const BLURB: Record<GameId, Record<Mode, string>> = {
+  wordle: { medtech: 'STENT? CLAIM? PRIOR? Crack the term in six goes.', general: 'The classic five-letter brain teaser.' },
+  connections: { medtech: 'Sort patent jargon, devices and wordplay into four groups.', general: 'Find the hidden links between sixteen words.' },
+  strands: { medtech: 'Stitch the letter board together to reveal a surgical or IP theme.', general: 'Untangle the letter board to reveal the theme.' },
+  mini: { medtech: 'A five-by-five crossword with IP Australia flavour.', general: 'A quick five-by-five crossword.' },
+  inventors: { medtech: 'Match medical breakthroughs and famous patents to the people behind them.', general: 'Match famous inventions to their creators.' },
+  clues: { medtech: 'Five clues, each easier than the last — name the medtech invention.', general: 'Five clues, each easier than the last — name the invention.' },
+  claims: { medtech: 'Put a medtech patent claim back together: “a” before “the”.', general: 'Rebuild a patent claim for a toaster, a tent or a thong.' },
 };
 
 export function Hub() {
-  const { mode, dark, toggleDark, play } = useApp();
+  const { mode, setMode, dark, toggleDark, play } = useApp();
   const [, force] = useState(0);
   useEffect(() => {
     const r = () => force((n) => n + 1);
@@ -46,8 +48,11 @@ export function Hub() {
         <div className="border-b-4 border-double border-ink py-8 text-center dark:border-neutral-500">
           <h1 className="font-serif text-5xl font-black tracking-tight sm:text-7xl">{MODE_LABEL[mode].masthead}</h1>
           <p className="mt-3 text-sm tracking-[0.2em] text-neutral-600 uppercase dark:text-neutral-400">
-            Daily puzzles for the IP Australia &amp; medtech crowd
+            {mode === 'medtech' ? 'Daily puzzles for the IP Australia & medtech crowd' : 'Daily puzzles for curious minds'}
           </p>
+          <div className="mt-6 flex justify-center">
+            <ModeToggle mode={mode} onChange={setMode} />
+          </div>
         </div>
 
         <SocialBanner />
@@ -60,7 +65,8 @@ export function Hub() {
             const stats = getStats(mode, game);
             const todayResult = stats.results[daily];
             const inProgress = !todayResult && readJSON<unknown>(`board:${daily}`, null) !== null;
-            const solvedCount = list.filter((p) => stats.results[p.id]).length;
+            const playedCount = stats.played + getStats(mode, game, true).played;
+            // archive puzzles first, then endless generated rounds, so a game never runs out
             return (
               <article
                 key={game}
@@ -71,14 +77,12 @@ export function Hub() {
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h2 className="font-serif text-2xl font-black">{meta.name[mode]}</h2>
-                  <p className="mt-1 flex-1 text-sm text-neutral-600 dark:text-neutral-400">{BLURB[game]}</p>
+                  <p className="mt-1 flex-1 text-sm text-neutral-600 dark:text-neutral-400">{BLURB[game][mode]}</p>
                   <div className="mt-3 flex items-center gap-3 text-xs text-neutral-500">
                     <span>
                       🔥 {displayStreak(stats)} day streak
                     </span>
-                    <span>
-                      {solvedCount}/{list.length} played
-                    </span>
+                    <span>{playedCount} played</span>
                   </div>
                   <div className="mt-4 flex gap-2">
                     <button
@@ -96,21 +100,13 @@ export function Hub() {
                       )}
                     </button>
                     <button
-                      onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? list[0].id)}
-                      className="flex items-center gap-1.5 rounded-full border border-ink px-4 py-2.5 text-sm font-bold hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
-                      title="Practise an archive puzzle"
+                      onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? newUnlimitedId(mode, game))}
+                      className="flex items-center gap-1.5 rounded-full border border-ink px-4 py-2.5 text-sm font-bold whitespace-nowrap hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
+                      title="Another puzzle: unplayed archive puzzles first, then endless new rounds"
                     >
-                      <Library size={16} /> Practice
+                      <InfinityIcon size={16} /> Play more
                     </button>
                   </div>
-                  {UNLIMITED_GAMES.includes(game) && (
-                    <button
-                      onClick={() => play(newUnlimitedId(mode, game))}
-                      className="mt-2 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-bold hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                    >
-                      <InfinityIcon size={16} /> Unlimited play
-                    </button>
-                  )}
                 </div>
               </article>
             );
@@ -118,7 +114,7 @@ export function Hub() {
         </div>
 
         <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-neutral-500 dark:border-rule-dark">
-          Stats, streaks and progress are saved on this device and synced to your account, so you can play with friends on any device. An independent fan project inspired by daily newspaper puzzles.
+          Stats, streaks and progress are saved separately for each mode and synced to your account. There’s always another puzzle: once you’ve played the archive, “Play more” serves endless new rounds. An independent fan project inspired by daily newspaper puzzles.
         </footer>
       </div>
     </div>

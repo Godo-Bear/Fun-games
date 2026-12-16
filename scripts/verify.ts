@@ -1,6 +1,7 @@
-// Verifies every puzzle is well-formed and solvable.
+// Verifies every puzzle in both modes is well-formed and solvable.
 // Run: npm run verify
 import { medtechPuzzles } from '../src/data/medtechPuzzles.ts';
+import { generalPuzzles } from '../src/data/generalPuzzles.ts';
 import { STRANDS_LAYOUTS } from '../src/data/strandsLayouts.ts';
 import { WORDLE_VALID } from '../src/data/dictionary/wordleValid.ts';
 import { STRANDS_WORDS } from '../src/data/dictionary/strandsWords.ts';
@@ -22,9 +23,9 @@ for (const t of [10, 20, 35, 40, 50]) for (const v of ['english', 'american', 'a
 const allIds = new Set<string>();
 
 function checkSet(name: string, set: PuzzleSet) {
-  const games = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues'] as const;
+  const games = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'] as const;
   for (const g of games) {
-    if (set[g].length < 10) err(`${name}/${g}: only ${set[g].length} puzzles (need 10+)`);
+    if (set[g].length < (g === 'claims' ? 15 : 10)) err(`${name}/${g}: only ${set[g].length} puzzles (need 10+)`);
     for (const p of set[g]) {
       if (allIds.has(p.id)) err(`duplicate puzzle id ${p.id}`);
       allIds.add(p.id);
@@ -121,6 +122,22 @@ function checkSet(name: string, set: PuzzleSet) {
     }
   }
 
+  // Claims: preamble, "comprising:", then a chain where each feature refers back to the one before it
+  const stemOf = (w: string) => w.toLowerCase().replace(/[^a-z-]/g, '').replace(/s$/, '');
+  const introduced = (part: string) => [...part.matchAll(/\b(?:a|an)\s+((?:[\w-]+\s*){1,3})/gi)].flatMap((m) => m[1].split(/\s+/).map(stemOf)).filter(Boolean);
+  const referred = (part: string) => [...part.matchAll(/\bthe\s+([\w-]+)/gi)].map((m) => stemOf(m[1]));
+  for (const p of set.claims) {
+    if (p.parts.length < 5) err(`${p.id}: a claim needs at least 5 pieces`);
+    if (!/^(A|An) /.test(p.parts[0])) err(`${p.id}: the first piece must be the preamble ("A …")`);
+    if (p.parts[1] !== 'comprising:') err(`${p.id}: the second piece must be "comprising:"`);
+    if (!p.parts.at(-1)!.endsWith('.')) err(`${p.id}: the last piece must end with a full stop`);
+    if (new Set(p.parts).size !== p.parts.length) err(`${p.id}: pieces must be unique`);
+    for (let i = 3; i < p.parts.length; i++) {
+      const prev = new Set(introduced(p.parts[i - 1]));
+      if (!referred(p.parts[i]).some((w) => prev.has(w))) err(`${p.id}: piece ${i + 1} doesn't refer back to anything piece ${i} introduced, so the order isn't unique`);
+    }
+  }
+
   // Clues
   const clueAnswers = new Set(set.clues.map((c) => c.answer));
   if (clueAnswers.size !== set.clues.length) err(`${name}/clues: duplicate answers`);
@@ -135,6 +152,7 @@ function checkSet(name: string, set: PuzzleSet) {
 }
 
 checkSet('medtech', medtechPuzzles);
+checkSet('general', generalPuzzles);
 
 // Unlimited-mode banks
 for (const [mode, themes] of Object.entries(STRANDS_BANK)) {
@@ -162,7 +180,7 @@ for (const [name, bank] of [['everyday', MINI_BANK_EVERYDAY], ['medtech', MINI_B
 for (const w of warnings) console.log('warn:', w);
 for (const e of errors) console.log('ERROR:', e);
 const counts = (s: PuzzleSet) => Object.entries(s).filter(([k]) => k !== 'clueDecoys').map(([k, v]) => `${k}=${(v as unknown[]).length}`).join(' ');
-console.log(`\npuzzles: ${counts(medtechPuzzles)}`);
-console.log(`unlimited banks: strands themes ${STRANDS_BANK.medtech.length}, mini words ${Object.keys(MINI_BANK_MEDTECH).length} IP/medtech + ${Object.keys(MINI_BANK_EVERYDAY).length} everyday`);
+console.log(`\nmedtech: ${counts(medtechPuzzles)}\ngeneral: ${counts(generalPuzzles)}`);
+console.log(`unlimited banks: strands themes ${STRANDS_BANK.medtech.length}+${STRANDS_BANK.general.length}, mini words ${Object.keys(MINI_BANK_MEDTECH).length} IP/medtech + ${Object.keys(MINI_BANK_EVERYDAY).length} everyday`);
 console.log(errors.length ? `\n${errors.length} error(s)` : '\nAll puzzles verified ✔');
 process.exit(errors.length ? 1 : 0);

@@ -2,6 +2,7 @@
 // Theme: Australian patent law (Patents Act 1990 (Cth), IP Australia), the TGA / ARTG,
 // and Australian medical-device innovation.
 // To add a puzzle, append to the relevant array. Strands boards are generated with `npm run gen:strands`.
+import { medtechClaims } from './claims.ts';
 import type { PuzzleSet } from './types.ts';
 import { medtechInventors } from './inventors.ts';
 import { medtechClues, medtechClueDecoys } from './clues.ts';
@@ -500,5 +501,6 @@ export const medtechPuzzles: PuzzleSet = {
   ],
   inventors: medtechInventors,
   clues: medtechClues,
+  claims: medtechClaims,
   clueDecoys: medtechClueDecoys,
 };

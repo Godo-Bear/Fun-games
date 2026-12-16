@@ -92,9 +92,8 @@ const MAX_MEMBERS = 50;
 const MAX_GROUPS = 20;
 const MAX_FRIENDS = 100;
 const PBKDF2_ITERATIONS = 100_000; // the maximum Cloudflare Workers allows
-const GAMES = new Set(['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues']);
-// General mode was removed; old General results stay stored but no new ones are accepted.
-const MODES = new Set(['medtech']);
+const GAMES = new Set(['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims']);
+const MODES = new Set(['medtech', 'general']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PUZZLE_ID = /^[a-z]{2}\d{2}$/;
 const DAILY_TTL = 8 * DAY;

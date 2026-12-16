@@ -94,6 +94,20 @@ function SpecSleuth() {
   );
 }
 
+function ClaimBuilder() {
+  // numbered claim lines, the last one sliding into place
+  return (
+    <>
+      <path d="M6 9 h4" {...S} strokeWidth={2.5} />
+      <rect x={13} y={5} width={29} height={8} rx={2} fill="currentColor" />
+      <rect x={17} y={17} width={25} height={7} rx={2} {...S} strokeWidth={2.2} />
+      <rect x={17} y={28} width={25} height={7} rx={2} {...S} strokeWidth={2.2} />
+      <rect x={11} y={39} width={25} height={7} rx={2} fill="currentColor" opacity={0.85} />
+      <path d="M37 42.5 h6 m-3 -3 l3 3 l-3 3" {...S} strokeWidth={2.2} />
+    </>
+  );
+}
+
 const ICONS: Record<GameId, () => React.JSX.Element> = {
   wordle: Lodged,
   connections: CommonKnowledge,
@@ -101,6 +115,7 @@ const ICONS: Record<GameId, () => React.JSX.Element> = {
   mini: MiniSpec,
   inventors: Brainchild,
   clues: SpecSleuth,
+  claims: ClaimBuilder,
 };
 
 export function GameIcon({ game, size = 48, className }: { game: GameId; size?: number; className?: string }) {

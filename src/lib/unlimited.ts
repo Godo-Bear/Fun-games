@@ -1,12 +1,13 @@
 // Unlimited mode: endless rounds generated from a seed.
-//   Word game   — any of ~170 IP/medtech terms
+//   Word game   — any of ~870 common words (General) or ~170 IP/medtech terms (MedTech)
 //   Connections — four categories remixed from every puzzle (one per colour)
 //   Strands     — a theme from the bank, a fresh word mix and a freshly generated board
 //   Mini        — a lattice crossword filled from ~390 clued words
 //   Match       — five pairs drawn from every inventor pair
-//   Spec Sleuth — the hand-written clue puzzles plus clue sets built from the inventor pairs
+//   Clue game   — the hand-written clue puzzles plus clue sets built from the inventor pairs
+//   Claims      — any claim in the mode's collection (recent ones skipped)
 // Rounds use ids like "x-medtech-wordle-123456"; they never count toward streaks or leaderboards.
-import type { CluePuzzle, ConnectionsPuzzle, GameId, InventorsPuzzle, Mode, StrandsLayout, StrandsPuzzle, WordlePuzzle } from '../data/types';
+import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, GameId, InventorsPuzzle, Mode, StrandsLayout, StrandsPuzzle, WordlePuzzle } from '../data/types';
 import { STRANDS_BANK } from '../data/strandsBank';
 import { STRANDS_LAYOUTS } from '../data/strandsLayouts';
 import { MINI_BANK_EVERYDAY, MINI_BANK_MEDTECH } from '../data/miniBank';
@@ -14,32 +15,30 @@ import { fillLattice } from './miniFill';
 import type { MiniPuzzle } from '../data/types';
 import { generateStrandsLayout, pickStrandsWords, strandsHash, strandsRng } from './strandsBoard';
 import { PUZZLES } from '../data';
-import { MEDTECH_ANSWERS } from '../data/dictionary/unlimitedWords';
+import { GENERAL_ANSWERS, MEDTECH_ANSWERS } from '../data/dictionary/unlimitedWords';
 import { seededShuffle } from './daily';
 import { removeKeysStartingWith } from './storage';
 import { getStats } from './stats';
 
-export const UNLIMITED_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues'];
+export const UNLIMITED_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'];
 
 export const unlimitedId = (mode: Mode, game: GameId, n: number) => `x-${mode}-${game}-${n}`;
 export const newUnlimitedId = (mode: Mode, game: GameId) => {
   // forget the previous unlimited board for this game so storage doesn't grow
   removeKeysStartingWith(`board:x-${mode}-${game}-`);
   const fresh = () => unlimitedId(mode, game, Math.floor(Math.random() * 1e9));
-  if (game !== 'clues') return fresh();
-  // Spec Sleuth has a finite pool, so skip answers from recent unlimited rounds where possible
-  const recent = new Set(
-    Object.keys(getStats(mode, 'clues', true).results)
-      .slice(-Math.floor(cluePool(mode).length * 0.8))
-      .map((id) => unlimitedClue(mode, id).answer),
-  );
+  if (game !== 'clues' && game !== 'claims') return fresh();
+  // the clue and claim games draw from a finite pool, so skip ones from recent unlimited rounds where possible
+  const key = (id: string) => (game === 'clues' ? unlimitedClue(mode, id).answer : unlimitedClaim(mode, id).title);
+  const size = game === 'clues' ? cluePool(mode).length : PUZZLES[mode].claims.length;
+  const recent = new Set(Object.keys(getStats(mode, game, true).results).slice(-Math.floor(size * 0.8)).map(key));
   let id = fresh();
-  for (let i = 0; i < 40 && recent.has(unlimitedClue(mode, id).answer); i++) id = fresh();
+  for (let i = 0; i < 40 && recent.has(key(id)); i++) id = fresh();
   return id;
 };
 
 export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: number } | null {
-  const m = /^x-(medtech)-(wordle|connections|strands|mini|inventors|clues)-(\d{1,10})$/.exec(id);
+  const m = /^x-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-(\d{1,10})$/.exec(id);
   return m ? { mode: m[1] as Mode, game: m[2] as GameId, n: Number(m[3]) } : null;
 }
 
@@ -47,7 +46,7 @@ export const isUnlimited = (id: string) => id.startsWith('x-');
 
 function wordle(mode: Mode, id: string): WordlePuzzle {
   const set = PUZZLES[mode].wordle;
-  const pool = [...new Set([...MEDTECH_ANSWERS.split(' '), ...set.map((p) => p.answer)])];
+  const pool = [...new Set([...(mode === 'general' ? GENERAL_ANSWERS : MEDTECH_ANSWERS).split(' '), ...set.map((p) => p.answer)])];
   const answer = seededShuffle(pool, id)[0];
   return { id, answer, blurb: set.find((p) => p.answer === answer)?.blurb };
 }
@@ -98,13 +97,17 @@ export function unlimitedStrands(mode: Mode, id: string): { puzzle: StrandsPuzzl
   return { puzzle: { ...fixed, id }, layout: STRANDS_LAYOUTS[fixed.id] };
 }
 
-/** Clued 5-letter words: everyday fillers, the IP/medtech bank and every 5-letter answer from the fixed Minis. */
+/** Clued 5-letter words: everyday fillers, (in MedTech) the IP/medtech bank and every 5-letter answer from the fixed Minis. */
 function miniClues(mode: Mode) {
   const fromMinis = Object.fromEntries(PUZZLES[mode].mini.flatMap((p) => Object.entries(p.clues)).filter(([w]) => w.length === 5));
+  if (mode === 'general') {
+    const clues = { ...MINI_BANK_EVERYDAY, ...fromMinis };
+    return { clues, themed: Object.keys(clues) };
+  }
   return { clues: { ...MINI_BANK_EVERYDAY, ...MINI_BANK_MEDTECH, ...fromMinis }, themed: Object.keys(MINI_BANK_MEDTECH) };
 }
 
-/** A fresh lattice crossword; the top row is always an IP or medtech word. */
+/** A fresh lattice crossword; in MedTech mode the top row is always an IP or medtech word. */
 export function unlimitedMini(mode: Mode, id: string): MiniPuzzle {
   const { clues, themed } = miniClues(mode);
   const rand = strandsRng(strandsHash(id));
@@ -179,7 +182,13 @@ export function unlimitedClue(mode: Mode, id: string): CluePuzzle {
   return { ...seededShuffle(pool, id)[0], id };
 }
 
+/** A claim from the mode's collection, picked by the round's seed. */
+export function unlimitedClaim(mode: Mode, id: string): ClaimPuzzle {
+  return { ...seededShuffle(PUZZLES[mode].claims, id)[0], id };
+}
+
 export function unlimitedPuzzle(mode: Mode, game: GameId, id: string) {
+  if (game === 'claims') return unlimitedClaim(mode, id);
   if (game === 'wordle') return wordle(mode, id);
   if (game === 'connections') return connections(mode, id);
   if (game === 'clues') return unlimitedClue(mode, id);

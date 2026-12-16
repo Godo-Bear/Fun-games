@@ -224,3 +224,116 @@ export const medtechInventors: InventorsPuzzle[] = [
     ],
   },
 ];
+
+export const generalInventors: InventorsPuzzle[] = [
+  {
+    id: 'gi01',
+    title: 'Ancient & Early',
+    pairs: [
+      { invention: 'Papermaking', detail: 'Bark, hemp and rags turned into writing sheets, around 105 AD.', inventor: 'Cai Lun', place: 'China', fact: 'He was an official at the Han dynasty court.' },
+      { invention: 'Movable-type printing press', detail: 'Mass-produced a famous 42-line Bible, around 1450.', inventor: 'Johannes Gutenberg', place: 'Mainz, Germany', fact: 'Fewer than 50 of his Bibles survive.' },
+      { invention: 'Telescope', detail: 'The first known patent application for a “seeing tube”, 1608.', inventor: 'Hans Lipperhey', place: 'Middelburg, Netherlands', fact: 'He was a spectacle-maker; his patent was refused.' },
+      { invention: 'Seismoscope', detail: 'A bronze vessel that dropped a ball from a dragon’s mouth during an earthquake, 132 AD.', inventor: 'Zhang Heng', place: 'China', fact: 'He was also an astronomer and poet.' },
+      { invention: 'Screw pump for raising water', detail: 'A helical screw inside a tube, around the 3rd century BC.', inventor: 'Archimedes', place: 'Syracuse, Sicily', fact: 'Versions are still used to move water and grain today.' },
+    ],
+  },
+  {
+    id: 'gi02',
+    title: 'Fun & Games',
+    pairs: [
+      { invention: 'LEGO', detail: 'A wooden-toy workshop that became plastic bricks.', inventor: 'Ole Kirk Christiansen', place: 'Billund, Denmark', fact: 'The name comes from the Danish “leg godt”, meaning “play well”.' },
+      { invention: 'Rubik’s Cube', detail: 'A 3×3×3 puzzle first made as a teaching aid, 1974.', inventor: 'Ernő Rubik', place: 'Budapest, Hungary', fact: 'It took him about a month to solve it the first time.' },
+      { invention: 'Tetris', detail: 'A falling-block video game, 1984.', inventor: 'Alexey Pajitnov', place: 'Moscow, Soviet Union', fact: 'The name blends “tetra” and tennis, his favourite sport.' },
+      { invention: 'Trivial Pursuit', detail: 'A trivia board game with pie-shaped wedges, 1979.', inventor: 'Chris Haney & Scott Abbott', place: 'Montreal, Canada', fact: 'They came up with it while playing Scrabble.' },
+      { invention: 'Basketball', detail: 'Peach baskets nailed to a gym balcony, 1891.', inventor: 'James Naismith', place: 'Springfield, United States', fact: 'The original rules listed just 13 points.' },
+    ],
+  },
+  {
+    id: 'gi03',
+    title: 'On the Move',
+    pairs: [
+      { invention: 'Petrol-powered automobile', detail: 'The Patent-Motorwagen, 1886.', inventor: 'Karl Benz', place: 'Mannheim, Germany', fact: 'His wife Bertha made the first long-distance drive in it.' },
+      { invention: 'Powered aeroplane flight', detail: 'Twelve seconds in the air in December 1903.', inventor: 'Orville & Wilbur Wright', place: 'Kitty Hawk, United States', fact: 'The brothers ran a bicycle shop.' },
+      { invention: 'Hovercraft', detail: 'A vehicle riding on a cushion of air, patented 1955.', inventor: 'Christopher Cockerell', place: 'United Kingdom', fact: 'His first experiment used a cat-food tin and a coffee tin.' },
+      { invention: 'Jet boat', detail: 'Propelled by a water jet, for shallow rivers, 1954.', inventor: 'Bill Hamilton', place: 'Canterbury, New Zealand', fact: 'A jet boat later travelled up the Ganges.' },
+      { invention: 'The ute (coupé utility)', detail: 'A car in front, a tray in the back, 1934.', inventor: 'Lewis Bandt', place: 'Geelong, Australia', fact: 'A farmer’s wife wrote to Ford asking for a car to go to church in and carry pigs to market.' },
+    ],
+  },
+  {
+    id: 'gi04',
+    title: 'Kitchen Table',
+    pairs: [
+      { invention: 'Instant noodles', detail: 'Flash-fried noodles ready in minutes, 1958.', inventor: 'Momofuku Ando', place: 'Osaka, Japan', fact: 'He also invented Cup Noodles, in 1971.' },
+      { invention: 'Espresso machine', detail: 'A steam-driven machine for brewing coffee in bulk, patented 1884.', inventor: 'Angelo Moriondo', place: 'Turin, Italy', fact: 'He only built a few machines for his own cafés.' },
+      { invention: 'Milk chocolate', detail: 'Chocolate made with condensed milk, 1875.', inventor: 'Daniel Peter', place: 'Vevey, Switzerland', fact: 'He used condensed milk made by his neighbour Henri Nestlé.' },
+      { invention: 'Vegemite', detail: 'A dark, salty yeast-extract spread, 1922.', inventor: 'Cyril Callister', place: 'Melbourne, Australia', fact: 'It was made from leftover brewer’s yeast.' },
+      { invention: 'Microwave oven', detail: 'Discovered when a chocolate bar melted near a radar set, 1945.', inventor: 'Percy Spencer', place: 'Massachusetts, United States', fact: 'The first microwave oven stood nearly 1.8 m tall.' },
+    ],
+  },
+  {
+    id: 'gi05',
+    title: 'Bright Sparks',
+    pairs: [
+      { invention: 'Dynamite', detail: 'Nitroglycerine stabilised in absorbent earth, patented 1867.', inventor: 'Alfred Nobel', place: 'Sweden', fact: 'His fortune funds the Nobel Prizes.' },
+      { invention: 'Periodic table', detail: 'Elements ordered with gaps left for undiscovered ones, 1869.', inventor: 'Dmitri Mendeleev', place: 'St Petersburg, Russia', fact: 'Element 101, mendelevium, is named after him.' },
+      { invention: 'World Wide Web', detail: 'A proposal for linked hypertext documents, 1989.', inventor: 'Tim Berners-Lee', place: 'CERN, Geneva', fact: 'His boss scribbled “Vague but exciting” on the proposal.' },
+      { invention: 'Linux kernel', detail: 'A free operating-system kernel announced by a student in 1991.', inventor: 'Linus Torvalds', place: 'Helsinki, Finland', fact: 'He described it as “just a hobby, won’t be big”.' },
+      { invention: 'AC induction motor', detail: 'An electric motor driven by alternating current, patented 1888.', inventor: 'Nikola Tesla', place: 'United States', fact: 'The SI unit of magnetic flux density is named after him.' },
+    ],
+  },
+  {
+    id: 'gi06',
+    title: 'Around the House',
+    pairs: [
+      { invention: 'Hills Hoist', detail: 'A height-adjustable rotary clothesline, 1945.', inventor: 'Lance Hill', place: 'Adelaide, Australia', fact: 'He built the first one for his wife in their backyard.' },
+      { invention: 'Lawn mower', detail: 'A reel mower inspired by a cloth-trimming machine, 1830.', inventor: 'Edwin Budding', place: 'Stroud, United Kingdom', fact: 'He reportedly tested it at night so neighbours wouldn’t laugh.' },
+      { invention: 'Velcro', detail: 'Hook-and-loop fastener inspired by burrs on a dog’s fur; patented 1955.', inventor: 'George de Mestral', place: 'Switzerland', fact: 'The name blends the French “velours” (velvet) and “crochet” (hook).' },
+      { invention: 'Bubble wrap', detail: 'Originally meant to be textured wallpaper, 1957.', inventor: 'Alfred Fielding & Marc Chavannes', place: 'New Jersey, United States', fact: 'Its first big customer was IBM.' },
+      { invention: 'Karaoke machine', detail: 'A machine that played backing tracks for singers, 1971.', inventor: 'Daisuke Inoue', place: 'Kobe, Japan', fact: 'He never patented it.' },
+    ],
+  },
+  {
+    id: 'gi07',
+    title: 'Signals & Sounds',
+    pairs: [
+      { invention: 'Gramophone', detail: 'Played flat discs instead of cylinders, 1887.', inventor: 'Emile Berliner', place: 'Washington, D.C., United States', fact: 'Flat discs could be mass-produced far more easily than cylinders.' },
+      { invention: 'Television (first public demonstration)', detail: 'Moving images of faces shown to the public, January 1926.', inventor: 'John Logie Baird', place: 'London, United Kingdom', fact: 'His first test subject was a ventriloquist’s dummy.' },
+      { invention: 'Telephone', detail: 'Patented in 1876: “Mr Watson, come here.”', inventor: 'Alexander Graham Bell', place: 'Boston, United States', fact: 'He was born in Edinburgh.' },
+      { invention: 'QR code', detail: 'A square barcode designed to track car parts, 1994.', inventor: 'Masahiro Hara', place: 'Japan', fact: 'The pattern was inspired by the game Go.' },
+      { invention: 'Black box flight recorder', detail: 'A crash-proof recorder of cockpit sounds and flight data, 1950s.', inventor: 'David Warren', place: 'Melbourne, Australia', fact: 'His father died in a 1934 plane crash.' },
+    ],
+  },
+  {
+    id: 'gi08',
+    title: 'Science Stars',
+    pairs: [
+      { invention: 'Phonograph', detail: 'Recorded and played back sound on a tinfoil cylinder, 1877.', inventor: 'Thomas Edison', place: 'Menlo Park, United States', fact: 'The first recording was “Mary had a little lamb”.' },
+      { invention: 'Electric battery (voltaic pile)', detail: 'Stacked zinc and copper discs separated by brine-soaked cloth, 1800.', inventor: 'Alessandro Volta', place: 'Italy', fact: 'The volt is named after him.' },
+      { invention: 'Separate condenser for steam engines', detail: 'An improvement that made steam engines far more efficient, 1769 patent.', inventor: 'James Watt', place: 'Scotland, United Kingdom', fact: 'The watt is named after him.' },
+      { invention: 'First handheld mobile phone call', detail: 'Made on a Manhattan street in 1973.', inventor: 'Martin Cooper', place: 'New York, United States', fact: 'He worked for Motorola and called a rival at Bell Labs.' },
+      { invention: 'Bifocal spectacles', detail: 'Two lenses in one frame for near and far vision, 1780s.', inventor: 'Benjamin Franklin', place: 'United States', fact: 'He also invented the lightning rod.' },
+    ],
+  },
+  {
+    id: 'gi09',
+    title: 'Desk Drawer',
+    pairs: [
+      { invention: 'Paper notepad', detail: 'Sheets glued at one edge into a tear-off pad, 1902.', inventor: 'J.A. Birchall', place: 'Launceston, Australia', fact: 'Before this, writing paper was sold in loose sheets.' },
+      { invention: 'Post-it notes', detail: 'A “failed” weak adhesive found its perfect use, launched 1980.', inventor: 'Spencer Silver & Art Fry', place: 'Minnesota, United States', fact: 'Fry wanted bookmarks that wouldn’t fall out of his hymn book.' },
+      { invention: 'Adhesive postage stamp (Penny Black)', detail: 'A prepaid stamp featuring Queen Victoria, 1840.', inventor: 'Rowland Hill', place: 'United Kingdom', fact: 'Before this, the recipient usually paid the postage.' },
+      { invention: 'Bluetooth', detail: 'Short-range wireless named after a Viking king, 1994.', inventor: 'Jaap Haartsen', place: 'Lund, Sweden', fact: 'He developed it while working at Ericsson.' },
+      { invention: 'Ballpoint pen', detail: 'A pen using quick-drying newspaper ink and a rolling ball, 1938.', inventor: 'László Bíró', place: 'Hungary', fact: 'In many countries a ballpoint is still called a “biro”.' },
+    ],
+  },
+  {
+    id: 'gi10',
+    title: 'Grab Bag',
+    pairs: [
+      { invention: 'Electric drill', detail: 'Patented for drilling rock and coal, 1889.', inventor: 'Arthur James Arnot', place: 'Melbourne, Australia', fact: 'Portable handheld versions followed in the 1890s.' },
+      { invention: 'Commercial bungee jumping', detail: 'The world’s first permanent commercial bungee site opened in 1988.', inventor: 'AJ Hackett', place: 'Queenstown, New Zealand', fact: 'He once jumped from the Eiffel Tower to promote the sport.' },
+      { invention: 'Spotify', detail: 'A music-streaming service launched in 2008.', inventor: 'Daniel Ek & Martin Lorentzon', place: 'Stockholm, Sweden', fact: 'It was built as a legal alternative to music piracy.' },
+      { invention: 'Zorbing', detail: 'Rolling downhill inside a giant transparent ball, 1994.', inventor: 'Andrew Akers & Dwane van der Sluis', place: 'Auckland, New Zealand', fact: '“Zorb” entered the Oxford English Dictionary in 2001.' },
+      { invention: 'Running machine (draisine)', detail: 'A two-wheeled, pedal-less ancestor of the bicycle, 1817.', inventor: 'Karl Drais', place: 'Mannheim, Germany', fact: 'Riders pushed along the ground with their feet.' },
+    ],
+  },
+];

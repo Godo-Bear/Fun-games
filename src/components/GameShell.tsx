@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
-import { GAMES, puzzleList, dailyPuzzleId } from '../data';
+import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
 import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats, type GameStats } from '../lib/stats';
@@ -36,6 +36,7 @@ const DISTRIBUTION: Record<GameId, { label: string; buckets: string[]; bucket: (
   mini: null,
   inventors: { label: 'Mistakes in wins', buckets: ['0', '1', '2', '3'], bucket: (s) => s },
   clues: { label: 'Solved on clue', buckets: ['1', '2', '3', '4', '5'], bucket: (s) => s - 1 },
+  claims: { label: 'Checks used', buckets: ['1', '2', '3', '4'], bucket: (s) => s - 1 },
 };
 
 export async function copyText(text: string): Promise<boolean> {
@@ -149,6 +150,17 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
           </button>
         </div>
         <ul className="flex-1 overflow-y-auto p-3">
+          <li>
+            <button
+              onClick={() => {
+                play(newUnlimitedId(mode, game));
+                onClose();
+              }}
+              className="mb-3 flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-ink"
+            >
+              <InfinityIcon size={16} /> New unlimited round
+            </button>
+          </li>
           {list.map((p, i) => {
             const result = stats.results[p.id];
             const inProgress = !result && readJSON<unknown>(`board:${p.id}`, null) !== null;
@@ -193,7 +205,7 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
 
 export function GameShell(props: Props) {
   const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, children } = props;
-  const { goHub, dark, toggleDark, play, go } = useApp();
+  const { goHub, dark, toggleDark, setMode, playDaily, play, go } = useApp();
   const { me } = useSocial();
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
@@ -222,6 +234,7 @@ export function GameShell(props: Props) {
   const nextPuzzle = list.find((p) => !stats.results[p.id] && p.id !== puzzleId);
   const result = stats.results[puzzleId];
   const dist = DISTRIBUTION[game];
+  const otherMode: Mode = mode === 'medtech' ? 'general' : 'medtech';
   const meta = GAMES[game];
   const challenge = me?.challenges.find((c) => c.puzzleId === puzzleId && c.status !== 'declined');
   const cs = challenge && me ? challengeState(challenge, me.user.id) : null;
@@ -240,6 +253,17 @@ export function GameShell(props: Props) {
               <GameIcon game={game} size={20} />
             </span>
             <h1 className="truncate font-serif text-xl font-black sm:text-2xl">{meta.name[mode]}</h1>
+            <button
+              onClick={() => {
+                setMode(otherMode);
+                if (unlimited) play(newUnlimitedId(otherMode, game));
+                else playDaily(otherMode, game);
+              }}
+              className="ml-1 hidden shrink-0 items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs font-semibold hover:border-ink sm:inline-flex dark:border-rule-dark dark:hover:border-neutral-300"
+              title={`Switch to ${MODE_LABEL[otherMode].short}`}
+            >
+              {MODE_LABEL[mode].emoji} {MODE_LABEL[mode].short}
+            </button>
           </div>
           {headerExtra}
           <button onClick={() => setHelpOpen(true)} className={iconBtn} aria-label="How to play">
@@ -270,7 +294,7 @@ export function GameShell(props: Props) {
             </>
           ) : (
             <>
-              <strong className="text-ink dark:text-white">Practice</strong> · No. {index + 1} of {list.length}
+              <strong className="text-ink dark:text-white">Practice</strong> · No. {index + 1}
             </>
           )}
         </span>
@@ -381,15 +405,16 @@ export function GameShell(props: Props) {
             <InfinityIcon size={18} /> Next round
           </button>
         )}
-        {result && !unlimited && nextPuzzle && (
+        {result && !unlimited && (
           <button
             onClick={() => {
               setStatsOpen(false);
-              play(nextPuzzle.id);
+              // unplayed archive puzzles first, then endless new rounds
+              play(nextPuzzle?.id ?? newUnlimitedId(mode, game));
             }}
-            className="mt-3 w-full rounded-full border border-ink py-3 font-bold hover:bg-neutral-100 dark:border-neutral-300 dark:hover:bg-neutral-800"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-ink py-3 font-bold hover:bg-neutral-100 dark:border-neutral-300 dark:hover:bg-neutral-800"
           >
-            Play another puzzle
+            <InfinityIcon size={18} /> Play more
           </button>
         )}
       </Modal>

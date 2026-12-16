@@ -4,10 +4,11 @@ import { useApp } from '../lib/app';
 import { formatDate } from '../lib/daily';
 import { AuthForm } from './Clubhouse';
 import { GameIcon } from './GameIcon';
+import { ModeToggle } from './ModeToggle';
 
 /** Shown instead of the puzzles until the player signs up or logs in. */
 export function Welcome() {
-  const { mode, dark, toggleDark, go } = useApp();
+  const { mode, setMode, dark, toggleDark, go } = useApp();
   return (
     <div className="min-h-dvh">
       <header className="border-b border-ink dark:border-neutral-600">
@@ -31,8 +32,11 @@ export function Welcome() {
         <div className="border-b-4 border-double border-ink py-8 text-center dark:border-neutral-500">
           <h1 className="font-serif text-5xl font-black tracking-tight sm:text-7xl">{MODE_LABEL[mode].masthead}</h1>
           <p className="mt-3 text-sm tracking-[0.2em] text-neutral-600 uppercase dark:text-neutral-400">
-            Daily puzzles for the IP Australia &amp; medtech crowd
+            {mode === 'medtech' ? 'Daily puzzles for the IP Australia & medtech crowd' : 'Daily puzzles for curious minds'}
           </p>
+          <div className="mt-6 flex justify-center">
+            <ModeToggle mode={mode} onChange={setMode} />
+          </div>
         </div>
 
         <div className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Games">

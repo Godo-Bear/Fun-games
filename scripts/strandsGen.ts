@@ -1,13 +1,14 @@
-// Generates Strands board layouts for every fixed Strands puzzle.
+// Generates Strands board layouts for every fixed Strands puzzle in both modes.
 // Run: npm run gen:strands   (writes src/data/strandsLayouts.ts)
 // Deterministic: the same puzzle id + words always produce the same board.
 import { writeFileSync } from 'node:fs';
 import { medtechPuzzles } from '../src/data/medtechPuzzles.ts';
+import { generalPuzzles } from '../src/data/generalPuzzles.ts';
 import type { StrandsLayout } from '../src/data/types.ts';
 import { generateStrandsLayout as generate } from '../src/lib/strandsBoard.ts';
 
 const out: Record<string, StrandsLayout> = {};
-for (const set of [medtechPuzzles])
+for (const set of [medtechPuzzles, generalPuzzles])
   for (const p of set.strands) {
     out[p.id] = generate(p);
     console.log(p.id, out[p.id].rows.join(' '));

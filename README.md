@@ -1,33 +1,36 @@
-# Patently — daily IP & medtech puzzles
+# Patently — daily IP & medtech puzzles (plus a General mode)
 
-Six daily puzzles for the IP Australia & medtech crowd, plus player accounts, friends, head-to-head challenges and group leaderboards.
+Seven daily puzzles in two modes, plus player accounts, friends, head-to-head challenges and group leaderboards. Switch modes with the toggle on the hub; each mode has its own stats and streaks.
 
-| Game | Name | Puzzles |
-| --- | --- | --- |
-| 5-letter word guess (6 goes) | **Lodged** | 20 |
-| Find four groups of four | **Common Knowledge** | 20 |
-| Letter-board theme words + spangram | **Sutures** | 20 |
-| 5×5 mini crossword | **The Mini Spec** | 20 |
-| Match medical breakthroughs to their creators | **Brainchild** | 20 |
-| Guess the invention from 5 ever-easier clues | **Spec Sleuth** | 30 |
+| Game | MedTech name | General name | Puzzles (MedTech / General) |
+| --- | --- | --- | --- |
+| 5-letter word guess (6 goes) | **Lodged** | **Guesswork** | 20 / 20 |
+| Find four groups of four | **Common Knowledge** | **Common Ground** | 20 / 10 |
+| Letter-board theme words + spangram | **Sutures** | **Tangles** | 20 / 20 |
+| 5×5 mini crossword | **The Mini Spec** | **Bite-Size** | 20 / 20 |
+| Match inventions to their creators | **Brainchild** | **Brainwave** | 20 / 10 |
+| Guess the invention from 5 ever-easier clues | **Spec Sleuth** | **Eureka!** | 30 / 30 |
+| Put a patent claim's pieces back in order (4 checks) | **Claim Construction** | **Claim to Fame** | 15 / 15 |
 
-- Puzzles cover IP Australia and the Patents Act 1990, the TGA/ARTG, and Australian medtech (Cochlear, ResMed, CSIRO, spray-on skin…). Text uses Australian English.
-- Each game has a **daily puzzle** picked from the date, and a **Practice & Archive** drawer to play any of them.
-- Stats, streaks and in-progress boards are saved in `localStorage` and synced to your account. Streaks count daily puzzles only.
-- **General mode was removed.** Old General results stay on the server but no longer count anywhere; MedTech stats and streaks carry on unchanged.
+- **MedTech mode** (masthead *Patently*) covers IP Australia and the Patents Act 1990, the TGA/ARTG, and Australian medtech (Cochlear, ResMed, CSIRO, spray-on skin…). **General mode** (masthead *Patently Puzzling*) uses everyday words, trivia and household inventions. Text uses Australian English.
+- **Claim Construction:** the pieces are a preamble, “comprising:”, then the features. Every feature is introduced with “a/an” before it's referred to with “the”, so there's only one right order. Correct lines lock green after each check, and you have 4 checks. Scoring is (5 − checks) × 15 points.
+- **No limits:** each game has a **daily puzzle** picked from the date. **∞ Play more** (on the hub card and after a game) opens the next archive puzzle you haven't played. Once you've played them all, it starts endless generated rounds. The **Practice & Archive** drawer lists every puzzle, plus a “New unlimited round” button. The hub card shows how many you've played in total.
+- Stats, streaks and in-progress boards are saved in `localStorage` per mode and synced to your account. Streaks count daily puzzles only.
 - **Groups:** start a group to get a 6-character code. Friends join with the code (or an invite link). Every puzzle a member finishes scores points on a shared leaderboard. There's no time limit.
 - **Accounts are required to play.** Signed-out visitors see a sign-up screen. They can still view the daily leaderboard and open group invite links. Accounts use just a username and password (no email). Passwords are hashed with PBKDF2-SHA256. There's no password reset. Signing up keeps the stats already on the device, and logging in on another device brings your results across.
 - **Friends & challenges:** add friends by username, then challenge one to a game. You both get the same puzzle (one neither of you has played), and the higher score wins. Open the Clubhouse from the hub header (Groups · Friends · Challenges · Profile) to see requests, challenges and achievements.
-- **Unlimited play:** endless generated rounds of all six games, just for fun, with their own stats (they don't affect streaks or leaderboards):
+- **Unlimited rounds:** endless generated rounds of all seven games in both modes, just for fun, with their own stats (they don't affect streaks or leaderboards). MedTech banks:
   - Lodged: about 170 IP/medtech terms;
   - Common Knowledge: four categories remixed from all 80 groups, one per colour;
   - Sutures: 20 themes, each with a bigger word pool; every round picks a fresh mix of words that exactly fills the board and builds a new 8×6 layout;
   - The Mini Spec: a new 5×5 lattice crossword each round, filled from about 390 clued words (the top row is always an IP/medtech answer);
   - Brainchild: five pairs drawn from 100;
   - Spec Sleuth: the 30 hand-written puzzles plus about 60 clue sets built from the Brainchild pairs (88 in all) (place, fun fact, inventor, description, then the answer's letter pattern). New rounds skip answers you've seen recently.
+  - Claim Construction: the 15 claims, reshuffled each round, skipping ones you've seen recently.
+  - General mode does the same from its own word list, groups, themes, everyday crossword words, inventors and clues.
 - **Phone-friendly:** boards, grids and keyboards shrink to fit the screen height, so the keyboard is never cut off and nothing scrolls sideways, down to a 320px-wide phone.
 - One account per device's progress: if a different person signs in on the same device, the local stats are cleared, and that person's own results load from the server.
-- **Daily leaderboard:** one public board for everyone, on the hub and at `#/daily`. It ranks the points each signed-in player scored on that day's six daily puzzles. You can also view yesterday's board, and anyone can view it without an account.
+- **Daily leaderboard:** one public board for everyone, on the hub and at `#/daily`. It ranks the points each signed-in player scored on that day's daily puzzles (seven games × two modes, about 780 points at most). You can filter it to one mode. You can also view yesterday's board, and anyone can view it without an account.
 - **Groups from before accounts carry over:** when someone signs up or logs in on a device that had joined groups, they're re-joined automatically with the same code, and their scores reappear.
 - Groups, friends and challenges need an account. Solo play works without one.
 
@@ -69,8 +72,9 @@ To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the 
 
 All puzzle content lives in `src/data/`:
 
-- `medtechPuzzles.ts`: word game, groups game, Strands and mini crossword puzzles
-- `inventors.ts`: inventor-matching puzzles
-- `clues.ts`: five-clue puzzles and their guess-list decoys
+- `medtechPuzzles.ts` / `generalPuzzles.ts`: word game, groups game, Strands and mini crossword puzzles for each mode
+- `inventors.ts`: inventor-matching puzzles (both modes)
+- `clues.ts`: five-clue puzzles and their guess-list decoys (both modes)
+- `claims.ts`: claim-ordering puzzles (both modes). Each feature after the first must refer back (“the X”) to something an earlier piece introduced (“a/an X”); `npm run verify` checks this.
 
 Append an entry, then run `npm run gen:strands` (if you touched Strands) and `npm run verify`. Strands words must total exactly 48 letters including the spangram. Mini clues are keyed by answer, and numbering is computed for you. `scripts/miniSolver.mjs` can suggest valid 5×5 fills around a seed word.

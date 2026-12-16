@@ -1,8 +1,7 @@
-// Shared puzzle schemas. Add new puzzles to medtechPuzzles.ts.
+// Shared puzzle schemas. Add new puzzles to medtechPuzzles.ts / generalPuzzles.ts.
 
-// The app used to have a second "general" mode; it was removed, but stats keys keep the mode name.
-export type Mode = 'medtech';
-export type GameId = 'wordle' | 'connections' | 'strands' | 'mini' | 'inventors' | 'clues';
+export type Mode = 'medtech' | 'general';
+export type GameId = 'wordle' | 'connections' | 'strands' | 'mini' | 'inventors' | 'clues' | 'claims';
 
 export interface WordlePuzzle {
   id: string;
@@ -68,6 +67,19 @@ export interface InventorsPuzzle {
   pairs: InventorPair[];
 }
 
+/** Claim Construction: put the pieces of a claim back in order. */
+export interface ClaimPuzzle {
+  id: string;
+  /** What the claim is for, shown above the board */
+  title: string;
+  /** The pieces in their correct order: preamble, "comprising:", then each feature.
+   *  Each feature after the first must refer back ("the …") to something the piece before it introduced ("a …"),
+   *  so there is only one valid order. */
+  parts: string[];
+  /** A line shown after the round */
+  fact: string;
+}
+
 export interface CluePuzzle {
   id: string;
   /** Canonical answer; must appear in the mode's guess list */
@@ -84,6 +96,7 @@ export interface PuzzleSet {
   mini: MiniPuzzle[];
   inventors: InventorsPuzzle[];
   clues: CluePuzzle[];
+  claims: ClaimPuzzle[];
   /** Extra (wrong) options offered in the clue game's guess list */
   clueDecoys: string[];
 }

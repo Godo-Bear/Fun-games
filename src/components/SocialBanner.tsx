@@ -126,7 +126,7 @@ export function SocialBanner() {
           <Users size={40} strokeWidth={1.6} className="shrink-0" />
           <div className="min-w-48 flex-1">
             <div className="font-serif text-2xl font-black">Play with your team</div>
-            <div className="text-sm">Host a group or join with a code — one leaderboard, all six games, no time limit.</div>
+            <div className="text-sm">Host a group or join with a code — one leaderboard, every game, no time limit.</div>
           </div>
           <form
             className="flex gap-2"

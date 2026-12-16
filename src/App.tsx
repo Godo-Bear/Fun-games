@@ -10,13 +10,14 @@ import { Clubhouse, type ClubTab } from './components/Clubhouse';
 import { getAuth, pushResults, useSocial } from './lib/social';
 import { Welcome } from './components/Welcome';
 import { parseUnlimited, unlimitedMini, unlimitedPuzzle, unlimitedStrands } from './lib/unlimited';
-import type { CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
+import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
 import { Wordle } from './games/Wordle';
 import { Connections } from './games/Connections';
 import { Strands } from './games/Strands';
 import { Mini } from './games/Mini';
 import { Inventors } from './games/Inventors';
 import { Clues } from './games/Clues';
+import { Claims } from './games/Claims';
 
 type Route = { screen: 'hub' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
 const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login'];
@@ -52,6 +53,7 @@ function GameScreen({ id }: { id: string }) {
     if (unl.game === 'wordle') return <Wordle {...props} puzzle={puzzle as WordlePuzzle} />;
     if (unl.game === 'connections') return <Connections {...props} puzzle={puzzle as ConnectionsPuzzle} />;
     if (unl.game === 'clues') return <Clues {...props} puzzle={puzzle as CluePuzzle} />;
+    if (unl.game === 'claims') return <Claims {...props} puzzle={puzzle as ClaimPuzzle} />;
     return <Inventors {...props} puzzle={puzzle as InventorsPuzzle} />;
   }
   const loc = locatePuzzle(id)!;
@@ -72,13 +74,15 @@ function GameScreen({ id }: { id: string }) {
       return <Inventors {...props} puzzle={PUZZLES[mode].inventors[index]} />;
     case 'clues':
       return <Clues {...props} puzzle={PUZZLES[mode].clues[index]} />;
+    case 'claims':
+      return <Claims {...props} puzzle={PUZZLES[mode].claims[index]} />;
   }
 }
 
 export function App() {
   const [route, setRoute] = useState<Route>(parseHash);
   const { auth } = useSocial();
-  const [mode, setModeState] = useState<Mode>('medtech');
+  const [mode, setModeState] = useState<Mode>(() => (readJSON<Mode>('mode', 'medtech') === 'general' ? 'general' : 'medtech'));
   const [dark, setDark] = useState<boolean>(() => readJSON<boolean>('dark', window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
 
   useEffect(() => {
