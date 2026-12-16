@@ -9,6 +9,7 @@ import { Hub } from './components/Hub';
 import { Clubhouse, type ClubTab } from './components/Clubhouse';
 import { getAuth, pushResults, useSocial } from './lib/social';
 import { Welcome } from './components/Welcome';
+import { refreshAiPool } from './lib/aiPool';
 import { parseUnlimited, unlimitedMini, unlimitedPuzzle, unlimitedStrands } from './lib/unlimited';
 import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
 import { Wordle } from './games/Wordle';
@@ -84,6 +85,11 @@ export function App() {
   const { auth } = useSocial();
   const [mode, setModeState] = useState<Mode>(() => (readJSON<Mode>('mode', 'medtech') === 'general' ? 'general' : 'medtech'));
   const [dark, setDark] = useState<boolean>(() => readJSON<boolean>('dark', window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
+
+  // pick up last night's AI-made puzzles (cached on the device, checked every few hours)
+  useEffect(() => {
+    refreshAiPool();
+  }, []);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());

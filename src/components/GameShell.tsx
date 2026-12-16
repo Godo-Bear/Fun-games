@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
 import { GAMES, MODE_LABEL, puzzleList, dailyPuzzleId } from '../data';
 import { GameIcon } from './GameIcon';
@@ -10,6 +10,7 @@ import { readJSON, writeJSON } from '../lib/storage';
 import { Modal } from './Modal';
 import { challengeState, pointsFor, useSocial } from '../lib/social';
 import { isUnlimited, newUnlimitedId } from '../lib/unlimited';
+import { isAiId } from '../lib/aiPool';
 import { useToast } from './Toast';
 
 interface Props {
@@ -284,7 +285,11 @@ export function GameShell(props: Props) {
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 pt-3 text-xs text-neutral-600 dark:text-neutral-400">
         <span className="flex items-center gap-1.5">
           <CalendarDays size={14} />
-          {unlimited ? (
+          {isAiId(puzzleId) ? (
+            <>
+              <Sparkles size={14} className="shrink-0" /> <strong className="whitespace-nowrap text-ink dark:text-white">Fresh AI puzzle</strong> · just for fun
+            </>
+          ) : unlimited ? (
             <>
               <InfinityIcon size={14} /> <strong className="text-ink dark:text-white">Unlimited</strong> · round {stats.played + (result ? 0 : 1)} · just for fun
             </>

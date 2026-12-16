@@ -19,6 +19,7 @@ import { GENERAL_ANSWERS, MEDTECH_ANSWERS } from '../data/dictionary/unlimitedWo
 import { seededShuffle } from './daily';
 import { removeKeysStartingWith } from './storage';
 import { getStats } from './stats';
+import { aiItem, aiItems, isAiId, nextAiId } from './aiPool';
 
 export const UNLIMITED_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'];
 
@@ -27,6 +28,9 @@ export const newUnlimitedId = (mode: Mode, game: GameId) => {
   // forget the previous unlimited board for this game so storage doesn't grow
   removeKeysStartingWith(`board:x-${mode}-${game}-`);
   const fresh = () => unlimitedId(mode, game, Math.floor(Math.random() * 1e9));
+  // brand-new AI-made puzzles come first, while there are unplayed ones
+  const ai = nextAiId(mode, game, getStats(mode, game, true).results);
+  if (ai) return ai;
   if (game !== 'clues' && game !== 'claims') return fresh();
   // the clue and claim games draw from a finite pool, so skip ones from recent unlimited rounds where possible
   const key = (id: string) => (game === 'clues' ? unlimitedClue(mode, id).answer : unlimitedClaim(mode, id).title);
@@ -38,11 +42,15 @@ export const newUnlimitedId = (mode: Mode, game: GameId) => {
 };
 
 export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: number } | null {
+  if (isAiId(id)) {
+    const item = aiItem(id);
+    return item ? { mode: item.mode, game: item.game, n: 0 } : null;
+  }
   const m = /^x-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-(\d{1,10})$/.exec(id);
   return m ? { mode: m[1] as Mode, game: m[2] as GameId, n: Number(m[3]) } : null;
 }
 
-export const isUnlimited = (id: string) => id.startsWith('x-');
+export const isUnlimited = (id: string) => id.startsWith('x-') || isAiId(id);
 
 function wordle(mode: Mode, id: string): WordlePuzzle {
   const set = PUZZLES[mode].wordle;
@@ -174,7 +182,8 @@ export const cluePool = (() => {
 
 /** Every answer the clue game's guess list should offer (all pool answers plus the decoys). */
 export function clueOptions(mode: Mode) {
-  return [...new Set([...cluePool(mode).map((p) => p.answer), ...PUZZLES[mode].clueDecoys])].sort((a, b) => a.localeCompare(b));
+  const ai = aiItems(mode, 'clues').map((i) => (i.puzzle as CluePuzzle).answer);
+  return [...new Set([...cluePool(mode).map((p) => p.answer), ...ai, ...PUZZLES[mode].clueDecoys])].sort((a, b) => a.localeCompare(b));
 }
 
 export function unlimitedClue(mode: Mode, id: string): CluePuzzle {
@@ -188,6 +197,8 @@ export function unlimitedClaim(mode: Mode, id: string): ClaimPuzzle {
 }
 
 export function unlimitedPuzzle(mode: Mode, game: GameId, id: string) {
+  const ai = isAiId(id) ? aiItem(id) : undefined;
+  if (ai) return ai.puzzle;
   if (game === 'claims') return unlimitedClaim(mode, id);
   if (game === 'wordle') return wordle(mode, id);
   if (game === 'connections') return connections(mode, id);

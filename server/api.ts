@@ -14,6 +14,8 @@
 //   dl:<day>:<userId>          -> empty value; metadata holds that player's daily-puzzle totals for the day
 //                                 (read back with a single list call for the global daily leaderboard)
 
+import { POOL_KEY } from './aiGen.ts';
+
 export interface KVLike {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
@@ -204,6 +206,14 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
   };
 
   // ---------- auth ----------
+  // AI-made puzzles from the nightly run (server/aiGen.ts). Public: no account needed to fetch them.
+  if (parts[0] === 'ai-puzzles' && parts.length === 1 && method === 'GET') {
+    const raw = await kv.get(POOL_KEY);
+    return new Response(raw ?? '{"updated":0,"items":[]}', {
+      headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' },
+    });
+  }
+
   if (parts[0] === 'auth') {
     if (parts[1] === 'signup' && method === 'POST') {
       const username = typeof body.username === 'string' ? body.username.trim() : '';
