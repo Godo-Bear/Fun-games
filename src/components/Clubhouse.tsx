@@ -895,17 +895,17 @@ export function Clubhouse({ tab, code }: { tab: ClubTab; code?: string }) {
             {dark ? <Sun size={20} /> : <Moon size={20} />}
           </button>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 sm:px-4" aria-label="Clubhouse sections">
+        <nav className="mx-auto grid max-w-5xl grid-cols-5 px-1 sm:flex sm:gap-1 sm:px-4" aria-label="Clubhouse sections">
           {tabs.map((t) => {
             const active = tab === t.id || (t.id === 'profile' && tab === 'login');
             return (
               <button
                 key={t.id}
                 onClick={() => go(`#/${t.id}`)}
-                className={`relative flex shrink-0 items-center gap-1.5 border-b-[3px] px-3 py-2.5 text-sm font-bold ${active ? 'border-ink dark:border-white' : 'border-transparent text-neutral-500'}`}
+                className={`relative flex min-w-0 flex-col items-center gap-0.5 border-b-[3px] px-1 py-2 text-[11px] font-bold sm:shrink-0 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm ${active ? 'border-ink dark:border-white' : 'border-transparent text-neutral-500'}`}
               >
-                <t.icon size={16} /> {t.label}
-                {!!t.count && <span className="rounded-full bg-[#e5533d] px-1.5 text-[11px] leading-5 text-white">{t.count}</span>}
+                <t.icon size={16} /> <span className="max-w-full truncate">{t.label}</span>
+                {!!t.count && <span className="absolute top-0.5 right-1 rounded-full bg-[#e5533d] px-1.5 text-[11px] leading-5 text-white sm:static">{t.count}</span>}
               </button>
             );
           })}

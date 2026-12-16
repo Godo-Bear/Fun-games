@@ -230,7 +230,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
 
   const name = GAMES.mini.name[mode];
   const share = solved
-    ? `${name} No. ${index + 1}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\nSolved in ${formatTime(saved.seconds)}${saved.helped ? ' (with a little help)' : ''} ⏱️`
+    ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\nSolved in ${formatTime(saved.seconds)}${saved.helped ? ' (with a little help)' : ''} ⏱️`
     : null;
 
   const ClueList = ({ d }: { d: Dir }) => (
@@ -294,7 +294,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
         </>
       }
     >
-      <div className="mx-auto flex w-full flex-1 flex-col items-center gap-4 pt-3 md:flex-row md:items-start md:justify-center md:gap-10 md:pt-6">
+      <div className="mx-auto flex w-full flex-1 flex-col items-center gap-2 pt-2 sm:gap-4 sm:pt-3 md:flex-row md:items-start md:justify-center md:gap-10 md:pt-6">
         <div className="flex w-full max-w-[420px] flex-col">
           {/* toolbar */}
           <div className="mb-2 flex items-center justify-between border-b border-rule pb-2 dark:border-rule-dark" ref={menuRef}>
@@ -343,7 +343,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
           </div>
 
           {/* grid */}
-          <div className={`relative grid aspect-square w-full grid-cols-5 border-2 border-ink dark:border-neutral-300 ${paused && !solved ? 'blur-md' : ''}`} role="grid" aria-label="Crossword grid">
+          <div className={`relative grid aspect-square w-[min(100%,max(180px,calc(100dvh-400px)))] self-center grid-cols-5 border-2 md:w-full border-ink dark:border-neutral-300 ${paused && !solved ? 'blur-md' : ''}`} role="grid" aria-label="Crossword grid">
             {solution.map((s, cell) => {
               if (s === '#') return <div key={cell} className="border border-ink bg-ink dark:border-neutral-300 dark:bg-neutral-300" />;
               const isCursor = cell === cursor && !solved;

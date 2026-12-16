@@ -9,7 +9,7 @@ import { Hub } from './components/Hub';
 import { Clubhouse, type ClubTab } from './components/Clubhouse';
 import { getAuth, pushResults, useSocial } from './lib/social';
 import { Welcome } from './components/Welcome';
-import { parseUnlimited, unlimitedPuzzle } from './lib/unlimited';
+import { parseUnlimited, unlimitedMini, unlimitedPuzzle, unlimitedStrands } from './lib/unlimited';
 import type { ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
 import { Wordle } from './games/Wordle';
 import { Connections } from './games/Connections';
@@ -29,8 +29,23 @@ function parseHash(): Route {
   return { screen: 'hub' };
 }
 
+/** Strands and Mini rounds are generated after a first paint, so the "building" message shows on slow phones. */
+function UnlimitedBoard({ id, mode, game }: { id: string; mode: Mode; game: 'strands' | 'mini' }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), 30);
+    return () => window.clearTimeout(t);
+  }, []);
+  const built = useMemo(() => (ready ? (game === 'strands' ? unlimitedStrands(mode, id) : unlimitedMini(mode, id)) : null), [ready, game, mode, id]);
+  if (!built) return <p className="py-24 text-center text-neutral-500">Building a fresh {game === 'strands' ? 'board' : 'grid'}…</p>;
+  const props = { mode, index: -1, isDaily: false };
+  if ('layout' in built) return <Strands {...props} puzzle={built.puzzle} layout={built.layout} />;
+  return <Mini {...props} puzzle={built} />;
+}
+
 function GameScreen({ id }: { id: string }) {
   const unl = parseUnlimited(id);
+  if (unl?.game === 'strands' || unl?.game === 'mini') return <UnlimitedBoard id={id} mode={unl.mode} game={unl.game} />;
   if (unl) {
     const props = { mode: unl.mode, index: -1, isDaily: false };
     const puzzle = unlimitedPuzzle(unl.mode, unl.game, id);

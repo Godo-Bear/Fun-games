@@ -72,10 +72,10 @@ export function DailyLeaderboard() {
           <RefreshCw size={13} />
         </button>
       </p>
-      <div className="mb-4 inline-flex rounded-full border border-rule p-0.5 text-xs font-semibold dark:border-rule-dark">
+      <div className="mb-4 inline-flex whitespace-nowrap rounded-full border border-rule p-0.5 text-xs font-semibold dark:border-rule-dark">
         {(['all', 'medtech', 'general'] as const).map((s) => (
           <button key={s} onClick={() => setScope(s)} className={`rounded-full px-3 py-1 ${scope === s ? 'bg-ink text-white dark:bg-white dark:text-ink' : ''}`}>
-            {s === 'all' ? 'All modes' : `${MODE_LABEL[s].emoji} ${MODE_LABEL[s].short}`}
+            {s === 'all' ? 'All' : <>{MODE_LABEL[s].emoji} <span className="sm:hidden">{s === 'medtech' ? 'MedTech' : 'General'}</span><span className="hidden sm:inline">{MODE_LABEL[s].short}</span></>}
           </button>
         ))}
       </div>

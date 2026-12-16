@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function Keyboard({ onKey, states = {}, enterLabel = 'Enter', compact }: Props) {
-  const h = compact ? 'h-11' : 'h-14';
+  const h = compact ? 'h-10 sm:h-11' : 'h-12 sm:h-14';
   return (
     <div className="mx-auto w-full max-w-[500px] select-none px-1" role="group" aria-label="Keyboard">
       {ROWS.map((row, i) => (

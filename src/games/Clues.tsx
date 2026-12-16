@@ -153,14 +153,14 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
                 onFocus={() => setFocused(true)}
                 onBlur={() => window.setTimeout(() => setFocused(false), 150)}
                 placeholder="Type an invention…"
-                className="flex-1 rounded-full border border-ink bg-white px-5 py-3 text-base outline-none focus:ring-2 focus:ring-[#f2a7b8] dark:border-neutral-400 dark:bg-night-2"
+                className="min-w-0 flex-1 rounded-full border border-ink bg-white px-4 py-3 text-base sm:px-5 outline-none focus:ring-2 focus:ring-[#f2a7b8] dark:border-neutral-400 dark:bg-night-2"
                 aria-label="Your guess"
                 autoComplete="off"
               />
-              <button type="submit" disabled={!text} className="rounded-full bg-ink px-5 py-3 font-bold text-white disabled:opacity-40 dark:bg-white dark:text-ink">
+              <button type="submit" disabled={!text} className="shrink-0 rounded-full bg-ink px-4 py-3 font-bold text-white disabled:opacity-40 sm:px-5 dark:bg-white dark:text-ink">
                 Guess
               </button>
-              <button type="button" onClick={() => submit(SKIP)} className="flex items-center gap-1 rounded-full border border-ink px-4 py-3 font-semibold dark:border-neutral-400" title="Skip to the next clue">
+              <button type="button" onClick={() => submit(SKIP)} className="flex shrink-0 items-center gap-1 rounded-full border border-ink px-3 py-3 font-semibold sm:px-4 dark:border-neutral-400" title="Skip to the next clue">
                 <SkipForward size={16} />
                 <span className="hidden sm:inline">Skip</span>
               </button>

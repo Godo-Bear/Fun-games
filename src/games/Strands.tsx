@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
-import type { Mode, StrandsPuzzle } from '../data/types';
+import type { Mode, StrandsPuzzle, StrandsLayout } from '../data/types';
 import { GAMES, MODE_LABEL } from '../data';
 import { STRANDS_LAYOUTS } from '../data/strandsLayouts';
 import { GameShell } from '../components/GameShell';
@@ -39,8 +39,8 @@ const adjacent = (a: number, b: number) => {
 const center = (cell: number) => [(cell % COLS) * U + U / 2, Math.floor(cell / COLS) * U + U / 2] as const;
 const pointsOf = (cells: number[]) => cells.map((c) => center(c).join(',')).join(' ');
 
-export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzle; mode: Mode; index: number; isDaily: boolean }) {
-  const layout = STRANDS_LAYOUTS[puzzle.id];
+export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: { puzzle: StrandsPuzzle; mode: Mode; index: number; isDaily: boolean; layout?: StrandsLayout }) {
+  const layout = givenLayout ?? STRANDS_LAYOUTS[puzzle.id];
   const letters = useMemo(() => layout.rows.join('').split(''), [layout]);
   const words = useMemo(() => [puzzle.spangram, ...puzzle.words], [puzzle]);
   const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ found: [], log: [], bonus: [], hintsUsed: 0, hint: null }));
@@ -201,7 +201,7 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
 
   const name = GAMES.strands.name[mode];
   const share = won
-    ? `${name} No. ${index + 1}\n${MODE_LABEL[mode].emoji} “${puzzle.clue}”\n` +
+    ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} “${puzzle.clue}”\n` +
       saved.log
         .map((l) => (l === 'span' ? '🟡' : l === 'hint' ? '💡' : '🔵'))
         .reduce<string[]>((rows, e, i) => {
@@ -255,20 +255,22 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
         </>
       }
     >
-      <div className="mx-auto flex w-full max-w-[900px] flex-1 flex-col items-center gap-6 pt-4 md:flex-row md:items-start md:justify-center md:gap-12 md:pt-10">
+      <div className="mx-auto flex w-full max-w-[900px] flex-1 flex-col items-center gap-3 pt-3 sm:gap-6 sm:pt-4 md:flex-row md:items-start md:justify-center md:gap-12 md:pt-10">
         <div className="w-full max-w-[340px]">
           <div className="overflow-hidden rounded-lg border border-rule dark:border-rule-dark">
-            <div className="bg-[#c0ddd9] py-1.5 text-center text-xs font-bold tracking-widest uppercase text-ink">Today’s theme</div>
-            <div className="bg-white px-4 py-4 text-center font-serif text-2xl font-black dark:bg-night-2">{puzzle.clue}</div>
+            <div className="bg-[#c0ddd9] py-1 text-center text-xs md:py-1.5 font-bold tracking-widest uppercase text-ink">Today’s theme</div>
+            <div className="bg-white px-4 py-2 text-center font-serif text-xl font-black sm:py-4 sm:text-2xl dark:bg-night-2">{puzzle.clue}</div>
           </div>
-          <p className="mt-4 text-center text-[15px]">
+          {/* on phones the count and hint share a row to leave room for the board */}
+          <div className="mt-2 flex items-center justify-between gap-3 md:mt-4 md:flex-col md:justify-center md:gap-4">
+          <p className="text-center text-[15px]">
             <strong>{themeFound + (saved.found.includes(0) ? 1 : 0)}</strong> of <strong>{words.length}</strong> theme words found.
           </p>
-          <div className="mt-4 flex justify-center">
+          <div className="flex justify-center">
             <button
               onClick={useHint}
               disabled={hintsAvailable <= 0 || hintActive || won}
-              className="relative overflow-hidden rounded-full border border-ink px-8 py-2.5 font-semibold disabled:border-neutral-300 disabled:text-neutral-400 dark:border-neutral-300 dark:disabled:border-neutral-700 dark:disabled:text-neutral-500"
+              className="relative overflow-hidden rounded-full border border-ink px-5 py-1.5 font-semibold md:px-8 md:py-2.5 disabled:border-neutral-300 disabled:text-neutral-400 dark:border-neutral-300 dark:disabled:border-neutral-700 dark:disabled:text-neutral-500"
             >
               <span className="absolute inset-y-0 left-0 bg-[#c0ddd9]/70 transition-all duration-500 dark:bg-[#4f9a8c]/50" style={{ width: `${meter * 100}%` }} aria-hidden />
               <span className="relative flex items-center gap-1.5">
@@ -276,6 +278,7 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
                 {hintsAvailable > 1 && <span className="text-xs">×{hintsAvailable}</span>}
               </span>
             </button>
+          </div>
           </div>
           {saved.bonus.length > 0 && (
             <p className="mt-3 text-center text-xs text-neutral-500">
@@ -286,7 +289,7 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
 
         <div className="flex w-full max-w-[340px] flex-col items-center">
           <div
-            className={`mb-3 flex h-9 items-center justify-center text-2xl font-extrabold tracking-wider uppercase ${shake ? 'animate-shake' : ''}`}
+            className={`mb-1 flex h-9 items-center justify-center text-2xl sm:mb-3 font-extrabold tracking-wider uppercase ${shake ? 'animate-shake' : ''}`}
             aria-live="polite"
           >
             {selWord ? (
@@ -304,7 +307,7 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
 
           <div
             ref={boardRef}
-            className="relative aspect-[6/8] w-full touch-none select-none"
+            className="relative aspect-[6/8] w-[min(100%,max(200px,calc((100dvh-280px)*0.75)))] touch-none select-none md:w-full"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -339,7 +342,7 @@ export function Strands({ puzzle, mode, index, isDaily }: { puzzle: StrandsPuzzl
                 return (
                   <div key={cell} className="flex items-center justify-center">
                     <div
-                      className={`flex aspect-square w-[78%] items-center justify-center rounded-full text-[1.6rem] font-semibold uppercase transition-colors duration-150 ${
+                      className={`flex aspect-square w-[78%] items-center justify-center rounded-full text-[min(1.6rem,6.5vw,3.6dvh)] font-semibold uppercase transition-colors duration-150 ${
                         isFound ? (o === 0 ? 'bg-[#f8cd05] text-ink' : 'bg-[#aedfee] text-ink') : isSel ? 'bg-[#dbd8c5] text-ink' : 'text-ink dark:text-neutral-100'
                       } ${isHint && !isFound ? 'outline-2 outline-offset-2 outline-dashed outline-[#3b97bd]' : ''}`}
                     >

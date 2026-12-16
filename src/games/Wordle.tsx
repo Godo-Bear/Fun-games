@@ -58,7 +58,7 @@ function Tile({ letter, mark, delay, animate, bounce }: { letter: string; mark?:
   const cls = mark && shown ? TILE[mark] : letter ? TILE.filled : TILE.empty;
   return (
     <div
-      className={`flex aspect-square w-full items-center justify-center text-[2rem] leading-none font-bold uppercase select-none ${cls} ${
+      className={`flex aspect-square w-full items-center justify-center text-[min(2rem,7vw,4.6dvh)] leading-none font-bold uppercase select-none ${cls} ${
         bounce ? 'animate-bounce-up' : animate && mark ? 'animate-flip' : letter && !mark ? 'animate-pop' : ''
       }`}
       style={{ animationDelay: (animate && mark) || bounce ? `${bounce ? delay / 3 : delay}ms` : undefined }}
@@ -229,8 +229,9 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
         </>
       }
     >
-      <div className="flex flex-1 flex-col items-center justify-between gap-4 pt-4">
-        <div className="grid w-full max-w-[330px] grid-rows-6 gap-[5px]">
+      <div className="flex flex-1 flex-col items-center justify-between gap-3 pt-3 sm:gap-4 sm:pt-4">
+        {/* sized by width and height so the keyboard always fits on a phone */}
+        <div className="grid w-[min(100%,330px,max(200px,calc((100dvh-330px)*0.83)))] grid-rows-6 gap-[5px]">
           {rows.map((row, r) => (
             <div key={r} className={`grid grid-cols-5 gap-[5px] ${shakeRow && r === saved.guesses.length ? 'animate-shake' : ''}`}>
               {Array.from({ length: WORD_LEN }, (_, i) => (

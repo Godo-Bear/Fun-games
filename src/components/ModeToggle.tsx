@@ -3,7 +3,7 @@ import { MODE_LABEL } from '../data';
 
 export function ModeToggle({ mode, onChange, size = 'lg' }: { mode: Mode; onChange: (m: Mode) => void; size?: 'lg' | 'sm' }) {
   const modes: Mode[] = ['medtech', 'general'];
-  const pad = size === 'lg' ? 'px-4 py-2 text-sm sm:px-5 sm:text-base' : 'px-3 py-1 text-xs';
+  const pad = size === 'lg' ? 'px-3 py-2 text-sm min-[380px]:px-4 sm:px-5 sm:text-base' : 'px-3 py-1 text-xs';
   return (
     <div className="relative inline-grid grid-cols-2 rounded-full border border-ink bg-white p-1 shadow-sm dark:border-neutral-500 dark:bg-night-2" role="radiogroup" aria-label="Puzzle mode">
       <span
@@ -24,7 +24,9 @@ export function ModeToggle({ mode, onChange, size = 'lg' }: { mode: Mode; onChan
           <span className="mr-1.5" aria-hidden>
             {MODE_LABEL[m].emoji}
           </span>
-          {MODE_LABEL[m].short}
+          {/* very narrow phones get a shorter label */}
+          <span className="min-[380px]:hidden">{m === 'medtech' ? 'MedTech' : 'General'}</span>
+          <span className="hidden min-[380px]:inline">{MODE_LABEL[m].short}</span>
         </button>
       ))}
     </div>

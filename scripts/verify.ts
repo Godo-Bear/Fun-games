@@ -8,6 +8,9 @@ import { STRANDS_WORDS } from '../src/data/dictionary/strandsWords.ts';
 import { buildEntries } from '../src/lib/crossword.ts';
 import type { PuzzleSet } from '../src/data/types.ts';
 import { createRequire } from 'node:module';
+import { STRANDS_BANK } from '../src/data/strandsBank.ts';
+import { MINI_BANK_GENERAL, MINI_BANK_MEDTECH } from '../src/data/miniBank.ts';
+import { generateStrandsLayout, pickStrandsWords, strandsRng } from '../src/lib/strandsBoard.ts';
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -135,9 +138,33 @@ function checkSet(name: string, set: PuzzleSet) {
 checkSet('medtech', medtechPuzzles);
 checkSet('general', generalPuzzles);
 
+// Unlimited-mode banks
+for (const [mode, themes] of Object.entries(STRANDS_BANK)) {
+  for (const th of themes) {
+    [th.spangram, ...th.words].forEach((w) => /^[A-Z]+$/.test(w) || err(`strands bank ${mode}/${th.spangram}: "${w}" must be A–Z only`));
+    th.words.forEach((w) => w.length < 4 && err(`strands bank ${mode}/${th.spangram}: ${w} shorter than 4`));
+    if (th.spangram.length < 6) err(`strands bank ${mode}/${th.spangram}: spangram too short to span the board`);
+    const words = pickStrandsWords(th.spangram, th.words, strandsRng(7));
+    if (!words) err(`strands bank ${mode}/${th.spangram}: no word mix fills 48 cells`);
+    else
+      try {
+        generateStrandsLayout({ id: 'check-' + th.spangram, clue: th.clue, spangram: th.spangram, words });
+      } catch {
+        err(`strands bank ${mode}/${th.spangram}: could not build a board`);
+      }
+  }
+}
+for (const [name, bank] of [['general', MINI_BANK_GENERAL], ['medtech', MINI_BANK_MEDTECH]] as const)
+  for (const [w, c] of Object.entries(bank)) {
+    if (!/^[A-Z]{5}$/.test(w)) err(`mini bank ${name}: ${w} is not 5 letters`);
+    if (!dict.has(w)) err(`mini bank ${name}: ${w} is not a dictionary word`);
+    if (!c.trim()) err(`mini bank ${name}: ${w} has no clue`);
+  }
+
 for (const w of warnings) console.log('warn:', w);
 for (const e of errors) console.log('ERROR:', e);
 const counts = (s: PuzzleSet) => Object.entries(s).filter(([k]) => k !== 'clueDecoys').map(([k, v]) => `${k}=${(v as unknown[]).length}`).join(' ');
 console.log(`\nmedtech: ${counts(medtechPuzzles)}\ngeneral: ${counts(generalPuzzles)}`);
+console.log(`unlimited banks: strands themes ${STRANDS_BANK.medtech.length}+${STRANDS_BANK.general.length}, mini words ${Object.keys(MINI_BANK_GENERAL).length}+${Object.keys(MINI_BANK_MEDTECH).length}`);
 console.log(errors.length ? `\n${errors.length} error(s)` : '\nAll puzzles verified ✔');
 process.exit(errors.length ? 1 : 0);
