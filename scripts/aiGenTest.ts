@@ -1,6 +1,6 @@
 // Offline test for server/aiGen.ts: a fake model returns good and broken puzzles,
 // and only the good ones should be kept. Run with: node scripts/aiGenTest.ts
-import { runNightly, parseReply, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
+import { runNightly, parseReply, geminiLlm, withFallback, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
 import type { KVLike } from '../server/api.ts';
 
 const store = new Map<string, string>();
@@ -81,6 +81,23 @@ if (new Set(ids).size !== ids.length) fail('duplicate ids');
 
 if (parseReply('no json here').length !== 0) fail('parseReply should give [] for junk');
 console.log(process.exitCode ? 'AI generator test FAILED' : 'AI generator test passed ✔', '|', ids.length, 'puzzles in pool');
+
+// Gemini client: request shape, reading the reply, errors and the Cloudflare backup
+let sent: any = null;
+const googleOk = (async (url: string, init: any) => {
+  sent = { url, headers: init.headers, body: JSON.parse(init.body) };
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'thinking…', thought: true }, { text: '{"puzzles":[]}' }] } }] }), { status: 200 });
+}) as typeof fetch;
+const reply = await geminiLlm('test-key', 'gemini-flash-latest', googleOk)('SYS', 'USER');
+if (reply !== '{"puzzles":[]}') fail(`gemini reply parsed wrong: ${reply}`);
+if (!sent.url.endsWith('/v1beta/models/gemini-flash-latest:generateContent') || sent.headers['x-goog-api-key'] !== 'test-key') fail('gemini request url/header wrong');
+if (sent.url.includes('test-key')) fail('key must not be in the URL');
+if (sent.body.systemInstruction.parts[0].text !== 'SYS' || sent.body.contents[0].parts[0].text !== 'USER') fail('gemini body wrong');
+const googleDown = (async () => new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 })) as typeof fetch;
+const why: string[] = [];
+const viaBackup = await withFallback(geminiLlm('k', undefined, googleDown), async () => 'from cloudflare', (w) => why.push(w))('s', 'u');
+if (viaBackup !== 'from cloudflare' || !/Gemini 429: Quota exceeded/.test(why[0] ?? '')) fail(`fallback wrong: ${viaBackup} ${why}`);
+console.log('gemini client + fallback ok:', why[0]);
 
 // optional: save the pool for a browser test (node scripts/aiGenTest.ts out.json)
 if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], store.get(POOL_KEY)!);

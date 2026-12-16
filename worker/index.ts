@@ -1,13 +1,17 @@
 // Cloudflare Worker entry: serves the built site from ./dist and the API at /api/*,
 // and makes new AI puzzles every night (see server/aiGen.ts and "triggers" in wrangler.jsonc).
 import { handleApi, type KVLike } from '../server/api.ts';
-import { runNightly, workersAiLlm, DEFAULT_MODEL, type WorkersAi } from '../server/aiGen.ts';
+import { runNightly, workersAiLlm, geminiLlm, withFallback, DEFAULT_MODEL, DEFAULT_GEMINI_MODEL, type Llm, type WorkersAi } from '../server/aiGen.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   GROUPS?: KVLike;
   /** Workers AI binding: free daily allowance, no API key */
   AI?: WorkersAi;
+  /** Optional secret: a Google AI Studio key. When set, Gemini writes the puzzles and Workers AI is the backup. */
+  GEMINI_API_KEY?: string;
+  /** Optional: a different Gemini model (default gemini-flash-latest) */
+  GEMINI_MODEL?: string;
   /** Optional: a different Workers AI model id */
   AI_MODEL?: string;
   /** Optional: puzzles to ask for per game and mode each night (default 3) */
@@ -18,10 +22,22 @@ interface Env {
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data, null, 2), { status, headers: { 'content-type': 'application/json' } });
 
-function makePuzzles(env: Env) {
-  if (!env.GROUPS || !env.AI) throw new Error('Needs the GROUPS KV binding and the AI binding (see wrangler.jsonc).');
+async function makePuzzles(env: Env) {
+  if (!env.GROUPS) throw new Error('Needs the GROUPS KV binding (see wrangler.jsonc).');
+  const cloudflare: Llm | undefined = env.AI ? workersAiLlm(env.AI, env.AI_MODEL || DEFAULT_MODEL) : undefined;
+  const fallbacks: string[] = [];
+  const llm = env.GEMINI_API_KEY
+    ? withFallback(geminiLlm(env.GEMINI_API_KEY.trim(), env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL), cloudflare, (why) => fallbacks.push(why))
+    : cloudflare;
+  if (!llm) throw new Error('No AI configured: add the GEMINI_API_KEY secret or the AI binding.');
   const perGame = Math.min(6, Math.max(1, Number(env.AI_PER_GAME) || 3));
-  return runNightly(env.GROUPS, workersAiLlm(env.AI, env.AI_MODEL || DEFAULT_MODEL), { perGame });
+  const report = await runNightly(env.GROUPS, llm, { perGame });
+  return {
+    ai: env.GEMINI_API_KEY ? `Gemini (${env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL})` : `Cloudflare (${env.AI_MODEL || DEFAULT_MODEL})`,
+    ...report,
+    usedCloudflareBackup: fallbacks.length,
+    geminiErrors: [...new Set(fallbacks)].slice(0, 3),
+  };
 }
 
 /** Constant-time compare, so the admin token can't be guessed a character at a time. */

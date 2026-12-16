@@ -265,3 +265,39 @@ export function workersAiLlm(ai: WorkersAi, model = DEFAULT_MODEL): Llm {
     return typeof text === 'string' ? text : JSON.stringify(text);
   };
 }
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+
+/** An Llm backed by Google's Gemini API (key from Google AI Studio, sent only to Google). */
+export function geminiLlm(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetcher: typeof fetch = fetch): Llm {
+  return async (system, user) => {
+    const res = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { temperature: 0.9, maxOutputTokens: 8192, responseMimeType: 'application/json' },
+      }),
+    });
+    const data: any = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${String(data?.error?.message ?? 'request failed').slice(0, 200)}`);
+    const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((p) => (typeof p?.text === 'string' && !p.thought ? p.text : '')).join('');
+    if (!text) throw new Error(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? 'unknown reason'})`);
+    return text;
+  };
+}
+
+/** Tries `primary`; if it throws, uses `backup` and reports why through `onFallback`. */
+export function withFallback(primary: Llm, backup: Llm | undefined, onFallback: (reason: string) => void): Llm {
+  return async (system, user) => {
+    try {
+      return await primary(system, user);
+    } catch (e) {
+      if (!backup) throw e;
+      onFallback(e instanceof Error ? e.message : String(e));
+      return backup(system, user);
+    }
+  };
+}

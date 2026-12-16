@@ -70,14 +70,15 @@ To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the 
 
 ## New AI puzzles every night
 
-Every night at about 2 am Sydney time (15:07 UTC), the Worker asks **Cloudflare Workers AI** for 3 new puzzles for each of four games: Common Knowledge/Common Ground, Brainchild/Brainwave, Spec Sleuth/Eureka! and Claim Construction/Claim to Fame, in both modes. That's 24 a night. Each one is checked with the same rules as the hand-written puzzles. Broken puzzles and repeats are thrown away, and the rest are saved in KV (`ai:pool`, newest 60 per game and mode). "Play more" serves them, marked **✨ Fresh AI puzzle**, before the remixed unlimited rounds. Like unlimited rounds, they don't count toward streaks or leaderboards.
+Every night at about 2 am Sydney time (15:07 UTC), the Worker asks an AI (**Gemini** if you've added a key, otherwise **Cloudflare Workers AI**) for 3 new puzzles for each of four games: Common Knowledge/Common Ground, Brainchild/Brainwave, Spec Sleuth/Eureka! and Claim Construction/Claim to Fame, in both modes. That's 24 a night. Each one is checked with the same rules as the hand-written puzzles. Broken puzzles and repeats are thrown away, and the rest are saved in KV (`ai:pool`, newest 60 per game and mode). "Play more" serves them, marked **✨ Fresh AI puzzle**, before the remixed unlimited rounds. Like unlimited rounds, they don't count toward streaks or leaderboards.
 
-- **No API key needed.** Workers AI is built into Cloudflare. The `"ai": { "binding": "AI" }` line in `wrangler.jsonc` connects it, and the `"triggers"` line sets the schedule. Both take effect on the next deploy.
+- **Gemini (optional, smarter):** add a secret named `GEMINI_API_KEY` holding a key from Google AI Studio (aistudio.google.com → Get API key). Gemini then writes the puzzles, and Workers AI is only the backup if Gemini fails (quota, outage). The default model is `gemini-flash-latest`; set a `GEMINI_MODEL` variable to pick another. On Google's free tier, Google may use the prompts to improve its products. These are only public puzzle prompts.
+- **No API key needed for the Cloudflare AI.** Workers AI is built into Cloudflare. The `"ai": { "binding": "AI" }` line in `wrangler.jsonc` connects it, and the `"triggers"` line sets the schedule. Both take effect on the next deploy.
 - **Free:** the free plan includes a daily Workers AI allowance (10,000 "neurons"). A night's run should fit inside it. If it runs out, the run just stops, and the site keeps working with the puzzles it already has.
 - **Model:** `@cf/deepseek-ai/deepseek-v4-flash-0731` by default. To try another Workers AI model, add a variable `AI_MODEL` (Worker → Settings → Variables and Secrets). `AI_PER_GAME` (1–6) changes how many puzzles it asks for.
 - **Make a batch now (optional):** add a secret named `ADMIN_TOKEN` with any long random password (`npx wrangler secret put ADMIN_TOKEN`, or Worker → Settings → Variables and Secrets → Add → type *Secret*). Then run:
   `curl -X POST https://<your-worker-url>/api/ai-puzzles/run -H "Authorization: Bearer <your token>"`
-  It replies with how many puzzles were added and rejected.
+  It replies with which AI was used, how many puzzles were added and rejected, and any Gemini errors.
 - **Check it ran:** Worker → Logs shows an `AI puzzles` line after each night. You can see the stored puzzles at `/api/ai-puzzles`.
 - AI can get facts wrong. The checks catch broken puzzles, not false trivia, which is why these are labelled as AI-made.
 - `npm run test:ai` tests the generator offline with a fake model.
