@@ -1,0 +1,11 @@
+# Optional: only needed if you deploy with the Wrangler CLI (`npx wrangler pages deploy dist`).
+# If you deploy by connecting the GitHub repo in the Cloudflare dashboard, you can instead add the
+# KV binding under Pages project → Settings → Bindings, and you don't need this file.
+# To use it: copy to wrangler.toml and paste in your KV namespace id.
+name = "daily-filing"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "GROUPS"
+id = "PASTE_YOUR_KV_NAMESPACE_ID_HERE"
