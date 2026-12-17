@@ -1,17 +1,18 @@
 // Monthly ranks, shared by the app and the server (no imports, so both can use it).
 //
-// Daily-puzzle points earned in a calendar month climb you through the tiers. When a new month starts you
+// Daily-puzzle points earned in a calendar month climb you through the tiers. The numbers are set for a
+// casual player: a few dailies on work breaks (about 100 points a day) reaches Diamond or Master in a month. When a new month starts you
 // drop one tier (Diamond → Gold), then climb again with that month's points. Once ranked, you never go
 // below Bronze.
 
 export const TIERS = [
   { id: 'bronze', name: 'Bronze', emoji: '🥉', min: 0 },
-  { id: 'silver', name: 'Silver', emoji: '🥈', min: 400 },
-  { id: 'gold', name: 'Gold', emoji: '🥇', min: 1200 },
-  { id: 'diamond', name: 'Diamond', emoji: '💎', min: 2500 },
-  { id: 'master', name: 'Master', emoji: '🌟', min: 4000 },
-  { id: 'grandmaster', name: 'Grandmaster', emoji: '🔮', min: 6000 },
-  { id: 'legend', name: 'Legend', emoji: '🏆', min: 9000 },
+  { id: 'silver', name: 'Silver', emoji: '🥈', min: 150 },
+  { id: 'gold', name: 'Gold', emoji: '🥇', min: 400 },
+  { id: 'diamond', name: 'Diamond', emoji: '💎', min: 800 },
+  { id: 'master', name: 'Master', emoji: '🌟', min: 1400 },
+  { id: 'grandmaster', name: 'Grandmaster', emoji: '🔮', min: 2200 },
+  { id: 'legend', name: 'Legend', emoji: '🏆', min: 3200 },
 ] as const;
 
 export type TierId = (typeof TIERS)[number]['id'];
