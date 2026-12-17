@@ -1,6 +1,6 @@
 // Offline test for server/aiGen.ts: a fake model returns good and broken puzzles,
 // and only the good ones should be kept. Run with: node scripts/aiGenTest.ts
-import { runNightly, parseReply, targetDay, geminiLlm, withFallback, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
+import { runNightly, parseReply, targetDay, geminiLlm, withFallback, workersAiLlm, POOL_KEY, type AiPool, type Llm } from '../server/aiGen.ts';
 import type { KVLike } from '../server/api.ts';
 
 const store = new Map<string, string>();
@@ -112,9 +112,33 @@ if (sent.url.includes('test-key')) fail('key must not be in the URL');
 if (sent.body.systemInstruction.parts[0].text !== 'SYS' || sent.body.contents[0].parts[0].text !== 'USER') fail('gemini body wrong');
 const googleDown = (async () => new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429 })) as typeof fetch;
 const why: string[] = [];
-const viaBackup = await withFallback(geminiLlm('k', undefined, googleDown), async () => 'from cloudflare', (w) => why.push(w))('s', 'u');
+const viaBackup = await withFallback(geminiLlm('k', undefined, googleDown, { delays: [] }), async () => 'from cloudflare', (w) => why.push(w))('s', 'u');
 if (viaBackup !== 'from cloudflare' || !/Gemini 429: Quota exceeded/.test(why[0] ?? '')) fail(`fallback wrong: ${viaBackup} ${why}`);
-console.log('gemini client + fallback ok:', why[0]);
+// Gemini busy (503) twice, then OK: retried, no fallback
+let gcalls = 0;
+const naps: number[] = [];
+const googleBusy = (async () => (++gcalls <= 2
+  ? new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 })
+  : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 }))) as typeof fetch;
+const afterRetry = await geminiLlm('k', undefined, googleBusy, { delays: [1, 2], sleep: async (ms) => void naps.push(ms) })('s', 'u');
+if (afterRetry !== 'ok' || gcalls !== 3 || naps.join() !== '1,2') fail(`gemini retry wrong: ${afterRetry} ${gcalls} ${naps}`);
+// a 400 (bad request) is not retried
+gcalls = 0;
+const google400 = (async () => (++gcalls, new Response('{}', { status: 400 }))) as typeof fetch;
+await geminiLlm('k', undefined, google400, { delays: [1, 1], sleep: async () => {} })('s', 'u').catch(() => {});
+if (gcalls !== 1) fail(`400 should not retry (${gcalls} gcalls)`);
+
+// Workers AI: a retired model is skipped (once per run) and the next model answers
+const tried: string[] = [];
+const fakeAi = { run: async (model: string) => {
+  tried.push(model);
+  if (model === 'old') throw new Error('5028: old was deprecated on 2026-11-20.');
+  return { response: 'from ' + model };
+} };
+const cf = workersAiLlm(fakeAi as any, ['old', 'new']);
+const w1 = await cf('s', 'u'), w2 = await cf('s', 'u');
+if (w1 !== 'from new' || w2 !== 'from new' || tried.join() !== 'old,new,new') fail(`workers ai fallthrough wrong: ${w1} ${tried}`);
+console.log('gemini client + retry + fallback ok:', why[0], '| workers ai skips retired models');
 
 // optional: save the pool for a browser test (node scripts/aiGenTest.ts out.json)
 if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], store.get(POOL_KEY)!);

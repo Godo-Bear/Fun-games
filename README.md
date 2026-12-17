@@ -68,6 +68,10 @@ The Workers free plan allows about 1,000 KV writes and 1,000 KV list operations 
 
 To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 
+## Leaderboard privacy
+
+Players choose whether they appear on the public daily leaderboard: Clubhouse → profile → **Show me on the daily leaderboard**. Turning it off removes their name and points from the board straight away, including earlier days. Friends and groups they've joined still see their scores, since those are people they chose. Turning it back on restores their entries.
+
 ## Difficulty
 
 Pick **Easy**, **Medium** or **Hard** on the home page. Everyone gets the same puzzle, and the level only changes how much help you get. The level is saved on each board when you start it, so changing it later doesn't affect a puzzle you're halfway through. The default is Medium, which is a bit easier than the original rules. Hard is the original rules.
@@ -95,7 +99,8 @@ Every night at about 11 pm Sydney time (12:07 UTC), the Worker asks an AI (**Gem
 - **Gemini (optional, smarter):** add a secret named `GEMINI_API_KEY` holding a key from Google AI Studio (aistudio.google.com → Get API key). Gemini then writes the puzzles, and Workers AI is only the backup if Gemini fails (quota, outage). The default model is `gemini-flash-latest`; set a `GEMINI_MODEL` variable to pick another. On Google's free tier, Google may use the prompts to improve its products. These are only public puzzle prompts.
 - **No API key needed for the Cloudflare AI.** Workers AI is built into Cloudflare. The `"ai": { "binding": "AI" }` line in `wrangler.jsonc` connects it, and the `"triggers"` line sets the schedule. Both take effect on the next deploy.
 - **Free:** the free plan includes a daily Workers AI allowance (10,000 "neurons"). Requests go three at a time to stay inside free per-minute limits. If it runs out, the run just stops, and the site keeps working with the puzzles it already has.
-- **Model:** `@cf/deepseek-ai/deepseek-v4-flash-0731` by default. To try another Workers AI model, add a variable `AI_MODEL` (Worker → Settings → Variables and Secrets). `AI_PER_GAME` (1–6, default 2) changes how many puzzles it asks for per game.
+- **Busy days:** if Gemini is busy (errors 429/503), each request is retried twice, then tried on `gemini-flash-lite-latest`, and only then on Workers AI.
+- **Model:** Workers AI tries a list of current models (`WORKERS_AI_MODELS` in `server/aiGen.ts`) and skips any Cloudflare has retired, so a retirement like the one on 20 Nov 2026 doesn't break the backup. To try a different model first, add a variable `AI_MODEL` (Worker → Settings → Variables and Secrets). `AI_PER_GAME` (1–6, default 2) changes how many puzzles it asks for per game.
 - **Make a batch now (optional):** add a secret named `ADMIN_TOKEN` with any long random password (`npx wrangler secret put ADMIN_TOKEN`, or Worker → Settings → Variables and Secrets → Add → type *Secret*). Then run:
   `curl -X POST https://<your-worker-url>/api/ai-puzzles/run -H "Authorization: Bearer <your token>"`
   It replies with which AI was used, how many puzzles were added and rejected, and any Gemini errors.

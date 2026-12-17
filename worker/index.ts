@@ -1,7 +1,7 @@
 // Cloudflare Worker entry: serves the built site from ./dist and the API at /api/*,
 // and makes new AI puzzles every night (see server/aiGen.ts and "triggers" in wrangler.jsonc).
 import { handleApi, type KVLike } from '../server/api.ts';
-import { runNightly, workersAiLlm, geminiLlm, withFallback, DEFAULT_MODEL, DEFAULT_GEMINI_MODEL, type Llm, type WorkersAi } from '../server/aiGen.ts';
+import { runNightly, workersAiLlm, geminiLlm, withFallback, WORKERS_AI_MODELS, DEFAULT_GEMINI_MODEL, BACKUP_GEMINI_MODEL, type Llm, type WorkersAi } from '../server/aiGen.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -24,19 +24,25 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data, 
 
 async function makePuzzles(env: Env) {
   if (!env.GROUPS) throw new Error('Needs the GROUPS KV binding (see wrangler.jsonc).');
-  const cloudflare: Llm | undefined = env.AI ? workersAiLlm(env.AI, env.AI_MODEL || DEFAULT_MODEL) : undefined;
-  const fallbacks: string[] = [];
+  const cloudflare: Llm | undefined = env.AI ? workersAiLlm(env.AI, env.AI_MODEL ? [env.AI_MODEL, ...WORKERS_AI_MODELS] : WORKERS_AI_MODELS) : undefined;
+  const fallbacks: string[] = []; // the backup Gemini model failed too, so Workers AI was used
+  const geminiBusy: string[] = []; // the main Gemini model failed, so the backup Gemini model was tried
   const llm = env.GEMINI_API_KEY
-    ? withFallback(geminiLlm(env.GEMINI_API_KEY.trim(), env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL), cloudflare, (why) => fallbacks.push(why))
+    ? withFallback(
+        geminiLlm(env.GEMINI_API_KEY.trim(), env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL),
+        withFallback(geminiLlm(env.GEMINI_API_KEY.trim(), BACKUP_GEMINI_MODEL), cloudflare, (why) => fallbacks.push(why)),
+        (why) => geminiBusy.push(why),
+      )
     : cloudflare;
   if (!llm) throw new Error('No AI configured: add the GEMINI_API_KEY secret or the AI binding.');
   const perGame = Math.min(6, Math.max(1, Number(env.AI_PER_GAME) || 3));
   const report = await runNightly(env.GROUPS, llm, { perGame });
   return {
-    ai: env.GEMINI_API_KEY ? `Gemini (${env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL})` : `Cloudflare (${env.AI_MODEL || DEFAULT_MODEL})`,
+    ai: env.GEMINI_API_KEY ? `Gemini (${env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL})` : `Cloudflare (${env.AI_MODEL || WORKERS_AI_MODELS[0]} or the next available model)`,
     ...report,
+    usedGeminiBackup: geminiBusy.length,
     usedCloudflareBackup: fallbacks.length,
-    geminiErrors: [...new Set(fallbacks)].slice(0, 3),
+    geminiErrors: [...new Set([...geminiBusy, ...fallbacks])].slice(0, 4),
   };
 }
 

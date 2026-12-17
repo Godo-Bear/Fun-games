@@ -42,7 +42,8 @@ const dateFor = (day: number) => {
 /** Full page: Today / Yesterday, filter by mode. Open to everyone. */
 export function DailyLeaderboard() {
   const { go } = useApp();
-  const { auth } = useSocial();
+  const { auth, me } = useSocial();
+  const hidden = !!me?.user.hidden;
   const [offset, setOffset] = useState(0);
   const [scope, setScope] = useState<'all' | Mode>('all');
   const day = todayNumber() - offset;
@@ -89,7 +90,16 @@ export function DailyLeaderboard() {
           </button>
         </div>
       )}
-      {auth && myIndex < 0 && offset === 0 && (
+      {auth && hidden && (
+        <div className="mb-4 rounded-lg bg-[#f0eefa] p-4 text-sm dark:bg-[#2b2740]">
+          You’re hidden from this board, so nobody else sees your name or scores.{' '}
+          <button className="font-semibold underline" onClick={() => go('#/profile')}>
+            Change this in your profile
+          </button>
+          .
+        </div>
+      )}
+      {auth && !hidden && myIndex < 0 && offset === 0 && (
         <div className="mb-4 rounded-lg bg-[#f0eefa] p-4 text-sm dark:bg-[#2b2740]">
           You’re not on today’s board yet.{' '}
           <button className="font-semibold underline" onClick={() => go('#/')}>

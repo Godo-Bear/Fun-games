@@ -54,7 +54,7 @@ export interface GroupRef {
 }
 
 export interface Me {
-  user: AuthUser & { createdAt: number };
+  user: AuthUser & { createdAt: number; hidden?: boolean };
   results: Record<string, ServerResult>;
   friends: FriendSummary[];
   incoming: { id: string; username: string }[];
@@ -225,6 +225,12 @@ export async function logOut() {
 }
 
 export const changePassword = (oldPassword: string, newPassword: string) => api('/auth/password', { oldPassword, newPassword });
+
+/** Show or hide this player on the public daily leaderboard (friends and groups still see scores). */
+export async function setLeaderboardHidden(hidden: boolean) {
+  await api('/me/visibility', { hidden });
+  await refreshMe();
+}
 
 // ---------- me & results ----------
 export async function refreshMe() {

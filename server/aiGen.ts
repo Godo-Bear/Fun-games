@@ -348,45 +348,105 @@ export interface WorkersAi {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
 }
 
-export const DEFAULT_MODEL = '@cf/deepseek-ai/deepseek-v4-flash-0731';
+/**
+ * Workers AI models to try, in order. Cloudflare retires models from time to time
+ * (the old default went on 20 Nov 2026), so a model that no longer exists is skipped
+ * and the next one is used. An `AI_MODEL` variable goes to the front of the list.
+ */
+export const WORKERS_AI_MODELS = [
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/zai-org/glm-5.3',
+  '@cf/qwen/qwen3.8-27b',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+];
+export const DEFAULT_MODEL = WORKERS_AI_MODELS[0];
 
-/** An Llm backed by Cloudflare Workers AI (free daily allowance, no API key). */
-export function workersAiLlm(ai: WorkersAi, model = DEFAULT_MODEL): Llm {
+const GONE = /5028|5007|\b410\b|deprecat|retired|no such model|model not found|unknown model|not a valid model/i;
+
+/** An Llm backed by Workers AI that falls through a list of models until one answers. */
+export function workersAiLlm(ai: WorkersAi, models: string | string[] = WORKERS_AI_MODELS): Llm {
+  const list = [...new Set(typeof models === 'string' ? [models, ...WORKERS_AI_MODELS] : models)];
+  const gone = new Set<string>(); // shared across calls, so a retired model is only tried once per run
   return async (system, user) => {
-    const out: any = await ai.run(model, {
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      max_tokens: 6000,
-      temperature: 0.9,
-      reasoning_effort: 'low',
-    });
-    const text = out?.choices?.[0]?.message?.content ?? out?.response ?? '';
-    return typeof text === 'string' ? text : JSON.stringify(text);
+    let last: unknown = new Error('No Workers AI model available');
+    for (const model of list) {
+      if (gone.has(model)) continue;
+      try {
+        const out: any = await ai.run(model, {
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          max_tokens: 6000,
+          temperature: 0.9,
+        });
+        const text = out?.choices?.[0]?.message?.content ?? out?.response ?? '';
+        const str = typeof text === 'string' ? text : JSON.stringify(text);
+        if (!str.trim()) throw new Error(`${model} returned no text`);
+        return str;
+      } catch (e) {
+        last = e;
+        if (GONE.test(e instanceof Error ? e.message : String(e))) gone.add(model);
+      }
+    }
+    throw last;
   };
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+/** Tried when the main Gemini model is overloaded, before falling back to Workers AI. */
+export const BACKUP_GEMINI_MODEL = 'gemini-flash-lite-latest';
 
-/** An Llm backed by Google's Gemini API (key from Google AI Studio, sent only to Google). */
-export function geminiLlm(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetcher: typeof fetch = fetch): Llm {
-  return async (system, user) => {
-    const res = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.9, maxOutputTokens: 8192, responseMimeType: 'application/json' },
-      }),
-    });
+class GeminiError extends Error {
+  retry: boolean;
+  constructor(message: string, retry: boolean) {
+    super(message);
+    this.retry = retry;
+  }
+}
+
+/** An Llm backed by Google's Gemini API (key from Google AI Studio, sent only to Google). Retries when Google is busy. */
+export function geminiLlm(
+  apiKey: string,
+  model = DEFAULT_GEMINI_MODEL,
+  fetcher: typeof fetch = fetch,
+  { delays = [4000, 12000], sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = {},
+): Llm {
+  const once = async (system: string, user: string) => {
+    let res: Response;
+    try {
+      res = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.9, maxOutputTokens: 8192, responseMimeType: 'application/json' },
+        }),
+      });
+    } catch (e) {
+      throw new GeminiError(`Gemini network error: ${e instanceof Error ? e.message : String(e)}`, true);
+    }
     const data: any = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${String(data?.error?.message ?? 'request failed').slice(0, 200)}`);
+    if (!res.ok) {
+      const busy = res.status === 429 || res.status >= 500;
+      throw new GeminiError(`Gemini ${res.status}: ${String(data?.error?.message ?? 'request failed').slice(0, 200)}`, busy);
+    }
     const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.map((p) => (typeof p?.text === 'string' && !p.thought ? p.text : '')).join('');
-    if (!text) throw new Error(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? 'unknown reason'})`);
+    if (!text) throw new GeminiError(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? 'unknown reason'})`, false);
     return text;
+  };
+  return async (system, user) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await once(system, user);
+      } catch (e) {
+        if (!(e instanceof GeminiError && e.retry) || attempt >= delays.length) throw e;
+        await sleep(delays[attempt]);
+      }
+    }
   };
 }
 

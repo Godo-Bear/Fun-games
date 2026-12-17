@@ -4,6 +4,8 @@ import {
   Award,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   Crown,
   Globe2,
   KeyRound,
@@ -43,6 +45,7 @@ import {
   removeFriend,
   respondFriend,
   sendFriendRequest,
+  setLeaderboardHidden,
   setActiveGroupCode,
   signUp,
   useSocial,
@@ -797,6 +800,28 @@ function ProfileTab({ me }: { me: Me }) {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className={`${card} flex flex-wrap items-center gap-4`}>
+        {me.user.hidden ? <EyeOff size={22} className="shrink-0" /> : <Eye size={22} className="shrink-0" />}
+        <div className="min-w-0 flex-1">
+          <h3 className="font-bold">Show me on the daily leaderboard</h3>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            {me.user.hidden
+              ? 'You’re hidden. Your name and scores are kept off the public board for everyone. Friends and groups you’ve joined can still see your scores.'
+              : 'Everyone can see your name and daily points on the public board. Turn this off to stay hidden. Friends and groups still see your scores.'}
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={!me.user.hidden}
+          aria-label="Show me on the daily leaderboard"
+          disabled={busy}
+          onClick={() => run(() => setLeaderboardHidden(!me.user.hidden), me.user.hidden ? 'You’re back on the leaderboard' : 'Hidden from the leaderboard')}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${me.user.hidden ? 'bg-neutral-300 dark:bg-neutral-600' : 'bg-[#6aaa64]'}`}
+        >
+          <span className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${me.user.hidden ? '' : 'translate-x-5'}`} />
+        </button>
       </section>
 
       <section className="flex flex-wrap gap-3 border-t border-rule pt-6 dark:border-rule-dark">

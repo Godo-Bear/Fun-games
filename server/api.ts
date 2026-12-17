@@ -58,6 +58,8 @@ interface Profile {
   createdAt: number;
   results: Record<string, Result>;
   groups: string[];
+  /** true: kept off the public daily leaderboard (friends and groups still see scores) */
+  hidden?: boolean;
 }
 
 interface Friends {
@@ -187,6 +189,26 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       played: Object.keys(p.results),
     };
   };
+  /** Writes (or, for a hidden player, removes) this player's entry on the public daily leaderboard for one day. */
+  const syncDaily = async (me: Profile, day: number) => {
+    const key = `dl:${day}:${me.id}`;
+    const todays = Object.values(me.results).filter((r) => r.day === day);
+    if (me.hidden || !todays.length) {
+      await kv.delete(key);
+    } else {
+      const sum = (rs: Result[]) => rs.reduce((a, r) => a + r.points, 0);
+      const meta: DailyMeta = {
+        u: me.username,
+        p: sum(todays),
+        w: todays.filter((r) => r.won).length,
+        n: todays.length,
+        pm: sum(todays.filter((r) => r.mode === 'medtech')),
+        pg: sum(todays.filter((r) => r.mode === 'general')),
+      };
+      await kv.put(key, '', { expirationTtl: DAILY_TTL, metadata: meta });
+    }
+    boardCache.delete(day);
+  };
   const profiles = async (ids: string[]) => (await Promise.all(ids.map((id) => get<Profile>(`profile:${id}`)))).filter((p): p is Profile => !!p);
 
   /** Fills in challenge results from the players' existing results. Returns true if anything changed. */
@@ -281,7 +303,7 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
     const groups = (await Promise.all(me.groups.map((code) => get<GroupMeta>(`group:${code}`)))).filter((g): g is GroupMeta => !!g).map((g) => ({ code: g.code, name: g.name }));
     const name = (id: string) => people.get(id)?.username ?? 'someone';
     return json({
-      user: { id: me.id, username: me.username, createdAt: me.createdAt },
+      user: { id: me.id, username: me.username, createdAt: me.createdAt, hidden: !!me.hidden },
       results: me.results,
       friends: f.friends.map((id) => people.get(id)).filter((p): p is Profile => !!p).map(summary),
       incoming: f.incoming.map((id) => ({ id, username: name(id) })),
@@ -314,20 +336,7 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       await put(`profile:${me.id}`, me);
       // refresh this player's entry on the daily leaderboard for any day just played
       const days = new Set(added.map((id) => me.results[id].day).filter((d): d is number => d !== undefined));
-      for (const day of days) {
-        const todays = Object.values(me.results).filter((r) => r.day === day);
-        const sum = (rs: Result[]) => rs.reduce((a, r) => a + r.points, 0);
-        const meta: DailyMeta = {
-          u: me.username,
-          p: sum(todays),
-          w: todays.filter((r) => r.won).length,
-          n: todays.length,
-          pm: sum(todays.filter((r) => r.mode === 'medtech')),
-          pg: sum(todays.filter((r) => r.mode === 'general')),
-        };
-        await kv.put(`dl:${day}:${me.id}`, '', { expirationTtl: DAILY_TTL, metadata: meta });
-        boardCache.delete(day);
-      }
+      if (!me.hidden) for (const day of days) await syncDaily(me, day);
       // update any open challenges for these puzzles
       const ids = (await get<string[]>(`chall:${me.id}`)) ?? [];
       for (const id of ids) {
@@ -336,6 +345,21 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       }
     }
     return json({ added: added.length });
+  }
+
+  // choose whether to appear on the public daily leaderboard
+  if (parts[0] === 'me' && parts[1] === 'visibility' && method === 'POST') {
+    const me = await auth();
+    const hidden = !!body.hidden;
+    if (hidden !== !!me.hidden) {
+      me.hidden = hidden;
+      await put(`profile:${me.id}`, me);
+      // every day the public board can still show (entries last 8 days)
+      const today = serverDay();
+      const days = new Set(Object.values(me.results).map((r) => r.day).filter((d): d is number => d !== undefined && d >= today - 8 && d <= today + 2));
+      for (const day of days) await syncDaily(me, day);
+    }
+    return json({ hidden });
   }
 
   // ---------- global daily leaderboard (public) ----------
