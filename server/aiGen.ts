@@ -59,7 +59,9 @@ const BUNDLED = { medtech: medtechPuzzles, general: generalPuzzles };
 const THEME: Record<Mode, string> = {
   medtech:
     'Theme: Australian patents and IP Australia (the Patents Act 1990, patent attorneys, examination, trade marks) and medical technology (devices, the TGA and ARTG, Australian medtech companies and inventions).',
-  general: 'Theme: general knowledge for a broad audience: everyday life, household objects, food, sport, nature, history, science and famous inventions.',
+  general:
+    'Theme: general knowledge for a broad audience: everyday life, household objects, food, sport, nature, history, science and famous inventions. ' +
+    'This is the general mode: do NOT mention patents, trade marks, intellectual property, IP Australia or legal terms anywhere (answers, clues, details or facts).',
 };
 
 const SYSTEM =
@@ -120,8 +122,11 @@ function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): strin
     case 'claims':
       return (
         base +
-        'Game: put the pieces of a simple, plain-English patent claim back in order.\n' +
-        'Each puzzle has a "title" (the thing claimed, like "Folding umbrella"), "parts" and a one-sentence "fact" about the invention.\n' +
+        (mode === 'general'
+          ? 'Game: put the pieces of a plain-English description of an everyday object back in order. (It is written in a claim-like structure, shown to players with everyday wording.)\n'
+          : 'Game: put the pieces of a simple, plain-English patent claim back in order.\n') +
+        'Each puzzle has a "title" (the thing claimed, like "Folding umbrella"), "parts" and a one-sentence "fact" about the invention' +
+        (mode === 'general' ? ' (a fun fact about the object or its history, with nothing about patents or law).\n' : '.\n') +
         'parts[0] is the preamble starting with "A" or "An" (like "A folding umbrella"), parts[1] is exactly "comprising:", then 3 to 5 features. ' +
         'Every feature ends with ";" except the last, which ends with "."; the last may start with "wherein". ' +
         'The first feature introduces a part with "a"/"an". EVERY later feature must mention, with "the", a part that the feature just before it introduced with "a"/"an", ' +
@@ -238,6 +243,8 @@ export function checkMini(p: any): Omit<AiMiniWords, 'id'> | null {
   return { title: tidy(p.title), clues };
 }
 
+const IP_WORDS = /patent|trade ?mark|intellectual property|IP Australia|infring/i;
+
 const CHECK: Record<AiGame, (p: any) => Omit<AiPuzzleData, 'id'> | null> = {
   wordle: checkWordle,
   strands: checkStrands,
@@ -319,7 +326,9 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
         const prefix = `ai-${mode}-${game}-${day}-`;
         let n = pool.items.filter((i) => i.id.startsWith(prefix)).length;
         for (const raw of parseReply(reply)) {
-          const ok = CHECK[game](raw);
+          const checked = CHECK[game](raw);
+          // General mode is for everyone: no patent or legal talk
+          const ok = checked && mode === 'general' && IP_WORDS.test(JSON.stringify(checked)) ? null : checked;
           const key = ok && keyOf(game, ok).toLowerCase();
           if (!ok || !key || seen.has(key)) {
             report.rejected++;

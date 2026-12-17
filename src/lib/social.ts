@@ -1,4 +1,5 @@
 // Client for accounts, friends, challenges and groups (server/api.ts).
+import { markTipDone } from './tips';
 import { POINT_FACTOR } from './difficulty';
 import { useEffect, useState } from 'react';
 import type { GameId, Mode } from '../data/types';
@@ -234,7 +235,10 @@ export async function setLeaderboardHidden(hidden: boolean) {
   await refreshMe();
 }
 
-export const sendFeedback = (kind: string, text: string, page: string) => api('/feedback', { kind, text, page });
+export const sendFeedback = async (kind: string, text: string, page: string) => {
+  await api('/feedback', { kind, text, page });
+  markTipDone('feedback');
+};
 
 // ---------- me & results ----------
 export async function refreshMe() {

@@ -150,7 +150,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a carriage that lowers bread between the heating elements;',
     'a timer that releases the carriage;',
     'wherein the timer is set by a dial.',
-  ], 'Patent claims say exactly what is protected, using “a” to introduce each part and “the” to refer back to it.'),
+  ], 'The first pop-up toaster for the home went on sale in the 1920s.'),
   c('gk02', 'Umbrella', [
     'An umbrella',
     'comprising:',
@@ -159,7 +159,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a set of ribs hinged to the runner;',
     'a waterproof canopy stretched over the ribs;',
     'wherein the canopy folds flat when the runner is lowered.',
-  ], '“Comprising” means “including”: an umbrella with extra parts still counts.'),
+  ], 'Umbrellas were first used for shade, not rain: the word comes from the Latin “umbra”, meaning shade.'),
   c('gk03', 'Clothes peg', [
     'A clothes peg',
     'comprising:',
@@ -167,7 +167,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a second wooden arm lying against the first wooden arm;',
     'a coiled spring that presses the second wooden arm towards the first;',
     'wherein the coiled spring clamps fabric between the arms.',
-  ], 'More than 140 US patents were granted for clothes pegs between 1852 and 1887.'),
+  ], 'The spring clothes peg was invented in the United States in the 1850s.'),
   c('gk04', 'Rotary clothesline', [
     'A rotary clothesline',
     'comprising:',
@@ -184,7 +184,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'an ink tube inside the barrel;',
     'a small ball held in a socket at the tip of the ink tube;',
     'wherein the ball rolls ink onto paper.',
-  ], 'László Bíró patented his ballpoint in 1938, using quick-drying newspaper-style ink.'),
+  ], 'László Bíró, a Hungarian journalist, designed his ballpoint in the 1930s using quick-drying ink like newspaper ink.'),
   c('gk06', 'Bicycle bell', [
     'A bicycle bell',
     'comprising:',
@@ -193,7 +193,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a striker under the dome;',
     'a thumb lever that flicks the striker;',
     'wherein the thumb lever returns under a spring.',
-  ], 'A “wherein” clause adds a detail that narrows the claim.'),
+  ], 'In Australia, a bike ridden on the road must have a working bell or similar warning device.'),
   c('gk07', 'Electric kettle', [
     'An electric kettle',
     'comprising:',
@@ -210,7 +210,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a slider that runs along the teeth;',
     'a pull tab attached to the slider;',
     'wherein pulling the pull tab upwards joins the teeth together.',
-  ], 'Gideon Sundback’s 1917 patent described the “separable fastener” we now call a zip.'),
+  ], 'Gideon Sundback called his 1917 design a “separable fastener”; the name “zipper” came later from a brand of rubber boots.'),
   c('gk09', 'Mousetrap', [
     'A mousetrap',
     'comprising:',
@@ -219,7 +219,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a catch that holds the bar open;',
     'a trigger that releases the catch;',
     'wherein the trigger holds a piece of cheese.',
-  ], 'The mousetrap is said to be one of the most patented inventions of all time.'),
+  ], 'The classic spring snap trap dates from the 1890s and is still sold almost unchanged.'),
   c('gk10', 'Surfboard leash', [
     'A surfboard leash',
     'comprising:',
@@ -228,7 +228,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a swivel at the far end of the cord;',
     'a strap that ties the swivel to a plug in the board;',
     'wherein the plug is set into the tail of the board.',
-  ], 'Every feature of a claim usually has to be present for a product to infringe it.'),
+  ], 'Surfboard leashes caught on in the 1970s; before that, a wipeout meant a long swim to fetch your board.'),
   c('gk11', 'Portable cooler', [
     'A portable cooler',
     'comprising:',
@@ -237,7 +237,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a seal around the edge of the lid;',
     'a latch that presses the lid onto the seal;',
     'wherein the latch can be opened with one hand.',
-  ], 'A product name can be a trade mark, but a patent protects how the thing works.'),
+  ], 'Australians call it an esky, New Zealanders a chilly bin, and Americans a cooler.'),
   c('gk12', 'Stapler', [
     'A stapler',
     'comprising:',
@@ -246,7 +246,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a magazine inside the arm that holds a strip of staples;',
     'a blade that pushes a staple out of the magazine;',
     'wherein the blade is driven down by pressing the arm.',
-  ], 'A later claim can depend on an earlier one: “The stapler of claim 1, wherein…”.'),
+  ], 'Staples come in strips held together with glue, so the stapler can feed them one at a time.'),
   c('gk13', 'Tent', [
     'A tent',
     'comprising:',
@@ -255,7 +255,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a set of poles that hold up the canopy;',
     'a fly sheet clipped over the poles;',
     'wherein the fly sheet keeps rain off the canopy.',
-  ], 'To be patentable, an invention must be new and not obvious to someone skilled in the field.'),
+  ], 'The fly is a separate outer layer: it keeps the rain off and lets the inner tent breathe.'),
   c('gk14', 'Thong (sandal)', [
     'A thong',
     'comprising:',
@@ -263,7 +263,7 @@ export const generalClaims: ClaimPuzzle[] = [
     'a Y-shaped strap anchored to the sole;',
     'a toe post at the front of the strap;',
     'wherein the toe post sits between the big toe and the second toe.',
-  ], 'The preamble names the thing being claimed — here, the Aussie summer staple.'),
+  ], 'Australians call them thongs; New Zealanders say jandals, and the British say flip-flops.'),
   c('gk15', 'Lever corkscrew', [
     'A lever corkscrew',
     'comprising:',
@@ -271,5 +271,5 @@ export const generalClaims: ClaimPuzzle[] = [
     'a spiral worm hinged to the body;',
     'a pair of arms that rise as the spiral worm is turned into a cork;',
     'wherein pressing the arms down lifts the cork.',
-  ], 'Corkscrew patents go back to Samuel Henshall’s English patent of 1795.'),
+  ], 'An English clergyman, Samuel Henshall, designed an early corkscrew in 1795.'),
 ];

@@ -211,11 +211,18 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
           </p>
           <p>The colour of the tiles will change to show how close your guess was.</p>
           <div className="space-y-2">
-            {[
-              ['STENT', 0, 'correct', 'S is in the word and in the correct spot.'],
-              ['CLAIM', 1, 'present', 'L is in the word but in the wrong spot.'],
-              ['VALVE', 3, 'absent', 'V is not in the word in any spot.'],
-            ].map(([w, idx, m, text]) => (
+            {(mode === 'medtech'
+              ? [
+                  ['STENT', 0, 'correct', 'S is in the word and in the correct spot.'],
+                  ['CLAIM', 1, 'present', 'L is in the word but in the wrong spot.'],
+                  ['VALVE', 3, 'absent', 'V is not in the word in any spot.'],
+                ]
+              : [
+                  ['BEACH', 0, 'correct', 'B is in the word and in the correct spot.'],
+                  ['SPOON', 1, 'present', 'P is in the word but in the wrong spot.'],
+                  ['TIGER', 3, 'absent', 'E is not in the word in any spot.'],
+                ]
+            ).map(([w, idx, m, text]) => (
               <div key={w as string}>
                 <div className="flex gap-1">
                   {(w as string).split('').map((ch, i) => (

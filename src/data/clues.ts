@@ -399,7 +399,7 @@ export const generalClues: CluePuzzle[] = [
     answer: 'Telephone',
     clues: [
       'Its inventor’s mother and wife were both deaf.',
-      'US Patent No. 174,465 was granted for it in 1876.',
+      'It was first demonstrated in Boston in 1876.',
       'The first words were “Mr Watson, come here — I want to see you.”',
       'Alexander Graham Bell is credited with inventing it.',
       'You might answer it by saying “Hello?”',
@@ -488,7 +488,7 @@ export const generalClues: CluePuzzle[] = [
       'George de Mestral invented it.',
       'It’s the hook-and-loop fastener on many kids’ shoes.',
     ],
-    fact: 'De Mestral patented it in 1955.',
+    fact: 'De Mestral got the idea after a walk in the Swiss Alps with his dog.',
   },
   {
     id: 'gq09',
@@ -530,7 +530,7 @@ export const generalClues: CluePuzzle[] = [
     id: 'gq12',
     answer: "Telescope",
     clues: [
-      "In 1608 Hans Lipperhey applied for a Dutch patent on one, and was refused.",
+      "In 1608 a Dutch spectacle-maker, Hans Lipperhey, showed one to his government.",
       "Isaac Newton built a version that used a curved mirror instead of a lens.",
       "Galileo used his to discover four moons of Jupiter.",
       "Parkes in NSW has a famous 64-metre radio version nicknamed “The Dish”.",
@@ -554,7 +554,7 @@ export const generalClues: CluePuzzle[] = [
     id: 'gq14',
     answer: "Ballpoint pen",
     clues: [
-      "László Bíró, a Hungarian journalist, patented it in 1938.",
+      "László Bíró, a Hungarian journalist, came up with it in the 1930s.",
       "Its quick-drying ink was inspired by the ink used to print newspapers.",
       "Britain’s RAF bought them because they didn’t leak at altitude.",
       "In Australia it’s often just called a “biro”.",
@@ -602,9 +602,9 @@ export const generalClues: CluePuzzle[] = [
     id: 'gq18',
     answer: "Electric drill",
     clues: [
-      "Arthur James Arnot and William Blanch Brain patented it in Melbourne in 1889.",
+      "Arthur James Arnot and William Blanch Brain invented it in Melbourne in 1889.",
       "It was first designed to cut rock and dig coal.",
-      "Black & Decker patented a pistol-grip, trigger-switch version in 1917.",
+      "Black & Decker brought out a pistol-grip, trigger-switch version in 1917.",
       "You fit bits into its chuck.",
       "A power tool for making holes.",
     ],
@@ -615,7 +615,7 @@ export const generalClues: CluePuzzle[] = [
     answer: "Wi-Fi",
     clues: [
       "CSIRO radio astronomers led by John O’Sullivan were trying to detect exploding black holes.",
-      "CSIRO’s patent on fast wireless networking earned it more than $400 million in licence settlements.",
+      "CSIRO scientists in Sydney helped make it fast enough for everyday use.",
       "Its standards are numbered 802.11.",
       "Cafés and airports offer it free, usually with a password.",
       "The wireless internet in your home.",
@@ -686,13 +686,13 @@ export const generalClues: CluePuzzle[] = [
     id: 'gq25',
     answer: 'Jet engine',
     clues: [
-      'An RAF officer patented his design in 1930, but the Air Ministry showed little interest.',
+      'An RAF officer drew up his design in 1930, but the Air Ministry showed little interest.',
       'The first aircraft to fly on one was the German Heinkel He 178, in 1939.',
       'Frank Whittle and Hans von Ohain developed it independently.',
       'It sucks in air, compresses it, burns fuel and blasts it out the back.',
       'The engine that powers most passenger planes today.',
     ],
-    fact: 'Whittle let his patent lapse in 1935 because he couldn’t afford the £5 renewal fee.',
+    fact: 'Whittle’s first engine ran on a test bench in 1937.',
   },
   {
     id: 'gq26',
@@ -710,13 +710,13 @@ export const generalClues: CluePuzzle[] = [
     id: 'gq27',
     answer: 'Escalator',
     clues: [
-      'Its name was a trademark until 1950, when a court ruled it had become an everyday word.',
+      'Otis showed one at the 1900 Paris Exposition and won first prize.',
       'Jesse Reno’s early “inclined elevator” was a ride at Coney Island in 1896.',
       'Its steps flatten out at the top and bottom so you can step on and off.',
       'You’ll find them in shopping centres and train stations.',
       'A moving staircase.',
     ],
-    fact: 'The Otis Elevator Company lost the trademark because it had used the word as a general term in its own ads.',
+    fact: 'Its name blends “scala”, Latin for steps, with “elevator”.',
   },
   {
     id: 'gq28',
@@ -736,7 +736,7 @@ export const generalClues: CluePuzzle[] = [
     clues: [
       'An early version, nicknamed “Puffing Billy”, was pulled by horses and parked outside the house.',
       'It was used on the carpets of Westminster Abbey before Edward VII’s 1902 coronation.',
-      'Hubert Cecil Booth patented his design in 1901 after watching a machine that blew dust around.',
+      'Hubert Cecil Booth built his design in 1901 after watching a machine that blew dust around.',
       'You might empty its bag or bin when it gets full.',
       'The machine that sucks up dust from your floors.',
     ],

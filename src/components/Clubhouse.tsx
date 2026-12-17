@@ -103,6 +103,8 @@ export function AuthForm({ reason }: { reason?: ReactNode }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, setError, run } = useBusy();
+  const { mode } = useApp();
+  const placeholderName = mode === 'general' ? 'e.g. puzzle_pro' : 'e.g. patent_pro';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -139,7 +141,7 @@ export function AuthForm({ reason }: { reason?: ReactNode }) {
             className={input}
             value={username}
             onChange={(e) => setUsername(e.target.value.replace(/[^A-Za-z0-9_]/g, '').slice(0, 20))}
-            placeholder="e.g. patent_pro"
+            placeholder={placeholderName}
             autoComplete="username"
             autoFocus
           />
@@ -248,7 +250,7 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
 }
 
 function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
-  const { go } = useApp();
+  const { go, mode } = useApp();
   const toast = useToast();
   const [activeCode, setActiveCode] = useState<string | null>(code ?? getActiveGroupCode());
   const [group, setGroup] = useState<GroupView | null>(null);
@@ -326,7 +328,7 @@ function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
               setNewName('');
             }}
           >
-            <input className={input} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Group name, e.g. Patent Team" maxLength={24} />
+            <input className={input} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={mode === 'general' ? 'Group name, e.g. Trivia Team' : 'Group name, e.g. Patent Team'} maxLength={24} />
             <button className={`${primary} w-full`} disabled={busy || !newName.trim()}>
               Create & get a code
             </button>

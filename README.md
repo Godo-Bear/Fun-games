@@ -68,6 +68,14 @@ The Workers free plan allows about 1,000 KV writes and 1,000 KV list operations 
 
 To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the `kv_namespaces` entry in `wrangler.jsonc`. `npm run preview:worker` runs the real Worker locally with a local KV store.
 
+## General mode has no patent content
+
+General mode is for everyone, so it avoids patents and legal terms. Claim to Fame puzzles are stored in claim form (so one checker covers both modes), but General mode shows them in everyday wording: "made up of:" instead of "comprising:" and "where…" instead of "wherein…". The nightly AI is told to leave patents out of General puzzles, and any General puzzle that mentions patents, trade marks or IP is thrown away.
+
+## Tips
+
+Signed-in players occasionally see a small card on the home page: one saying they can add friends, and one saying they can send feedback. Tips start after the first day, appear at most once every 4 days, take turns, show each one at most 3 times, and stop for good once the player uses the feature or taps "Don't show this again". The timings are in `src/lib/tips.ts`.
+
 ## Leaderboard privacy
 
 Players choose whether their scores are shown: Clubhouse → profile → **Show me on leaderboards**. Turning it off straight away removes them from the public daily leaderboard (earlier days too), hides their scores on group leaderboards (they stay in the member list), and shows "Scores hidden" on friends' lists. They also drop out of the **Find players** list. They still see their own scores everywhere, and challenge results between two players still show. Turning it back on restores everything.

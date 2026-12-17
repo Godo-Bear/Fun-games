@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface Props {
@@ -20,7 +21,8 @@ export function Modal({ open, onClose, title, children, wide }: Props) {
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  // rendered at the end of <body>, so a moving or transformed parent (a tip card, another dialog) can't trap it
+  return createPortal(
     <div
       className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-white/60 p-4 backdrop-blur-[2px] dark:bg-black/60"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -40,6 +42,7 @@ export function Modal({ open, onClose, title, children, wide }: Props) {
         {title && <h2 className="mb-4 pr-8 font-serif text-2xl font-black">{title}</h2>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

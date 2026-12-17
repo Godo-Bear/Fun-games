@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Infinity as InfinityIcon, Moon, Sun } from 'lucide-react';
 import { GameIcon } from './GameIcon';
 import { FeedbackButton } from './Feedback';
+import { Tips } from './Tips';
 import { SocialBanner, SocialNav } from './SocialBanner';
 import { newUnlimitedId } from '../lib/unlimited';
 import type { GameId, Mode } from '../data/types';
@@ -125,6 +126,7 @@ export function Hub() {
             <FeedbackButton className="inline-flex items-center gap-1.5 rounded-full border border-ink px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-100 dark:border-neutral-300 dark:text-white dark:hover:bg-neutral-800" />
           </div>
         </footer>
+        <Tips />
       </div>
     </div>
   );

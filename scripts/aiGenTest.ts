@@ -140,5 +140,17 @@ const w1 = await cf('s', 'u'), w2 = await cf('s', 'u');
 if (w1 !== 'from new' || w2 !== 'from new' || tried.join() !== 'old,new,new') fail(`workers ai fallthrough wrong: ${w1} ${tried}`);
 console.log('gemini client + retry + fallback ok:', why[0], '| workers ai skips retired models');
 
+// General mode: a puzzle that talks about patents is thrown out; the same puzzle is fine in MedTech
+{
+  const ipStore = new Map<string, string>();
+  const ipKv: KVLike = { ...kv, get: async (k) => ipStore.get(k) ?? null, put: async (k, v) => void ipStore.set(k, v) };
+  const ipClue = { answer: 'Rotary hoe', clues: ['Clue one about soil.', 'Clue two about farms.', 'Clue three about blades.', 'Clue four about Cliff Howard.', 'It churns up a garden bed.'], fact: 'Howard patented it in 1920.' };
+  const ipLlm: Llm = async (_s, user) => JSON.stringify({ puzzles: /five clues/.test(user) ? [ipClue] : [] });
+  await runNightly(ipKv, ipLlm, { now: Date.UTC(2026, 11, 16) });
+  const kept = (JSON.parse(ipStore.get(POOL_KEY) ?? '{"items":[]}') as AiPool).items.filter((i) => i.game === 'clues').map((i) => i.mode);
+  if (kept.join() !== 'medtech') fail(`general patent filter wrong: kept ${kept}`);
+  else console.log('general mode rejects patent talk ✔');
+}
+
 // optional: save the pool for a browser test (node scripts/aiGenTest.ts out.json)
 if (process.argv[2]) (await import('node:fs')).writeFileSync(process.argv[2], store.get(POOL_KEY)!);

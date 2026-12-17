@@ -1,0 +1,47 @@
+import { readJSON, writeJSON } from './storage';
+
+/** Occasional one-line tips on the home page. Kept rare on purpose. */
+export type TipId = 'friends' | 'feedback';
+
+interface TipState {
+  /** first time the home page was seen on this device */
+  firstSeen: number;
+  /** last time any tip was shown */
+  lastShown: number;
+  shown: Partial<Record<TipId, number>>;
+  /** used the feature, or turned the tip off: never show it again */
+  done: Partial<Record<TipId, boolean>>;
+}
+
+const KEY = 'tips';
+const DAY = 86_400_000;
+/** no tips on the first day, then at most one tip every 4 days, each tip at most 3 times */
+export const FIRST_TIP_AFTER = DAY;
+export const TIP_GAP = 4 * DAY;
+export const MAX_SHOWS = 3;
+const ORDER: TipId[] = ['friends', 'feedback'];
+
+function load(now: number): TipState {
+  const s = readJSON<TipState | null>(KEY, null);
+  if (s && typeof s.firstSeen === 'number') return { ...s, shown: s.shown ?? {}, done: s.done ?? {} };
+  const fresh: TipState = { firstSeen: now, lastShown: 0, shown: {}, done: {} };
+  writeJSON(KEY, fresh);
+  return fresh;
+}
+
+/** The tip to show now, if any (also records that it was shown). `skip` lists tips that don't apply right now. */
+export function takeTip(skip: TipId[] = [], now = Date.now()): TipId | null {
+  const s = load(now);
+  if (now - s.firstSeen < FIRST_TIP_AFTER || now - s.lastShown < TIP_GAP) return null;
+  // the tip shown fewest times goes first, so the two take turns
+  const options = ORDER.filter((t) => !s.done[t] && !skip.includes(t) && (s.shown[t] ?? 0) < MAX_SHOWS).sort((a, b) => (s.shown[a] ?? 0) - (s.shown[b] ?? 0));
+  const tip = options[0];
+  if (!tip) return null;
+  writeJSON(KEY, { ...s, lastShown: now, shown: { ...s.shown, [tip]: (s.shown[tip] ?? 0) + 1 } });
+  return tip;
+}
+
+export function markTipDone(tip: TipId) {
+  const s = load(Date.now());
+  if (!s.done[tip]) writeJSON(KEY, { ...s, done: { ...s.done, [tip]: true } });
+}

@@ -57,7 +57,7 @@ export const GAMES: Record<GameId, GameMeta> = {
   },
   claims: {
     name: { medtech: 'Claim Construction', general: 'Claim to Fame' },
-    tagline: { medtech: 'Rebuild a medtech patent claim, piece by piece.', general: 'Rebuild a patent claim for an everyday object.' },
+    tagline: { medtech: 'Rebuild a medtech patent claim, piece by piece.', general: 'Put the parts of an everyday object back in order.' },
     color: '#f9df6d',
     darkColor: '#b59f3b',
   },
