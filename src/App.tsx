@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GameId, Mode } from './data/types';
 import { FeedbackInbox } from './components/Feedback';
+import { RaceScreen } from './components/Race';
 import { PUZZLES, locatePuzzle } from './data';
 import { AppContext, type AppCtx } from './lib/app';
 import { readJSON, writeJSON } from './lib/storage';
@@ -22,7 +23,7 @@ import { Inventors } from './games/Inventors';
 import { Clues } from './games/Clues';
 import { Claims } from './games/Claims';
 
-type Route = { screen: 'hub' } | { screen: 'inbox' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
+type Route = { screen: 'hub' } | { screen: 'inbox' } | { screen: 'race'; id: string } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
 const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login', 'admin'];
 
 function parseHash(): Route {
@@ -30,6 +31,7 @@ function parseHash(): Route {
   const [a, b] = h.split('/');
   if (a === 'play' && b && (locatePuzzle(b) || parseUnlimited(b))) return { screen: 'play', id: b };
   if (a === 'feedback-inbox') return { screen: 'inbox' };
+  if (a === 'race' && b && /^[a-f0-9]{16}$/.test(b)) return { screen: 'race', id: b };
   if (TABS.includes(a as ClubTab)) return { screen: 'club', tab: a as ClubTab, code: a === 'groups' ? b?.toUpperCase() : undefined };
   return { screen: 'hub' };
 }
@@ -170,6 +172,8 @@ export function App() {
           <FeedbackInbox />
         ) : !auth && route.screen !== 'club' ? (
           <Welcome />
+        ) : route.screen === 'race' ? (
+          <RaceScreen key={route.id} id={route.id} renderGame={(pid) => <GameScreen key={pid} id={pid} />} />
         ) : route.screen === 'play' ? (
           <GameScreen key={route.id} id={route.id} />
         ) : route.screen === 'club' ? (

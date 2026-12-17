@@ -38,6 +38,8 @@ const adjacent = (a: number, b: number) => {
   return a !== b && dr <= 1 && dc <= 1;
 };
 const center = (cell: number) => [(cell % COLS) * U + U / 2, Math.floor(cell / COLS) * U + U / 2] as const;
+/** theme words to find before the spangram's first and last letters are circled (free) */
+export const SPAN_HINT_AFTER = 3;
 const pointsOf = (cells: number[]) => cells.map((c) => center(c).join(',')).join(' ');
 
 export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: { puzzle: StrandsPuzzle; mode: Mode; index: number; isDaily: boolean; layout?: StrandsLayout }) {
@@ -95,7 +97,9 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
         };
         setSaved(next);
         setRecent(match);
-        flash(isSpan ? 'SPANGRAM!' : word, isSpan ? 'span' : 'theme');
+        // the third theme word unlocks a free spangram hint
+        const unlocksSpan = !isSpan && !found.includes(0) && found.filter((i) => i > 0).length === SPAN_HINT_AFTER;
+        flash(isSpan ? 'SPANGRAM!' : unlocksSpan ? `${word} — spangram hint unlocked! 🌟` : word, isSpan ? 'span' : 'theme');
         if (found.length === words.length) {
           recordResult(mode, 'strands', puzzle.id, { won: true, score: saved.hintsUsed, difficulty }, isDaily);
           window.setTimeout(() => toast('Perfect!'), 400);
@@ -194,6 +198,8 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
   };
 
   const hintsAvailable = Math.floor(saved.bonus.length / HINT_COST) - saved.hintsUsed;
+  const spanHint = !won && !saved.found.includes(0) && saved.found.filter((i) => i > 0).length >= SPAN_HINT_AFTER;
+  const spanEnds = spanHint ? new Set([layout.paths[0][0], layout.paths[0][layout.paths[0].length - 1]]) : new Set<number>();
   const hintActive = saved.hint !== null && !saved.found.includes(saved.hint);
   const meter = hintsAvailable > 0 ? 1 : (saved.bonus.length % HINT_COST) / HINT_COST;
   const useHint = () => {
@@ -255,6 +261,9 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
             <li>
               Find <strong>non-theme words</strong> of 4+ letters to fill the hint meter. Every {HINT_COST} words earns a hint, which outlines the letters of a theme word.
             </li>
+            <li>
+              Find {SPAN_HINT_AFTER} theme words and you get a free <strong>spangram hint</strong>: its first and last letters are circled in gold.
+            </li>
           </ul>
         </>
       }
@@ -284,6 +293,11 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
             </button>
           </div>
           </div>
+          {spanHint && (
+            <p className="mt-2 text-center text-xs font-semibold text-[#9a7b00] dark:text-[#f8cd05]" role="status">
+              🌟 Spangram hint: it starts and ends on the letters circled in gold.
+            </p>
+          )}
           {saved.bonus.length > 0 && (
             <p className="mt-3 text-center text-xs text-neutral-500">
               Bonus words: {saved.bonus.map((w) => w.toLowerCase()).join(', ')}
@@ -343,12 +357,14 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
                 const isFound = foundCells.has(cell);
                 const isSel = selection.includes(cell);
                 const isHint = hintActive && o === saved.hint;
+                const isSpanEnd = spanEnds.has(cell);
                 return (
                   <div key={cell} className="flex items-center justify-center">
                     <div
                       className={`flex aspect-square w-[78%] items-center justify-center rounded-full text-[min(1.6rem,6.5vw,3.6dvh)] font-semibold uppercase transition-colors duration-150 ${
                         isFound ? (o === 0 ? 'bg-[#f8cd05] text-ink' : 'bg-[#aedfee] text-ink') : isSel ? 'bg-[#dbd8c5] text-ink' : 'text-ink dark:text-neutral-100'
-                      } ${isHint && !isFound ? 'outline-2 outline-offset-2 outline-dashed outline-[#3b97bd]' : ''}`}
+                      } ${isSpanEnd && !isFound ? 'outline-[3px] outline-offset-2 outline-solid outline-[#e0b800]' : isHint && !isFound ? 'outline-2 outline-offset-2 outline-dashed outline-[#3b97bd]' : ''}`}
+                      aria-label={isSpanEnd && !isFound ? `${ch}, spangram start or end` : undefined}
                     >
                       {ch}
                     </div>

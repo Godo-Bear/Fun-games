@@ -12,7 +12,8 @@
     "gen:dict": "node scripts/buildDictionaries.mjs",
     "deploy": "wrangler deploy",
     "preview:worker": "wrangler dev",
-    "test:ai": "node scripts/aiGenTest.ts"
+    "test:ai": "node scripts/aiGenTest.ts",
+    "test:social": "node scripts/socialTest.ts"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",

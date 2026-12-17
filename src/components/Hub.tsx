@@ -8,6 +8,7 @@ import { newUnlimitedId } from '../lib/unlimited';
 import type { GameId, Mode } from '../data/types';
 import { ModeToggle } from './ModeToggle';
 import { DifficultyPicker } from './DifficultyPicker';
+import { StreakCard } from './StreakCard';
 import { GAMES, GAME_ORDER, MODE_LABEL, puzzleList } from '../data';
 import { todaysDailyId } from '../lib/dailyId';
 import { useApp } from '../lib/app';
@@ -22,7 +23,7 @@ const BLURB: Record<GameId, Record<Mode, string>> = {
   mini: { medtech: 'A five-by-five crossword with IP Australia flavour.', general: 'A quick five-by-five crossword.' },
   inventors: { medtech: 'Match medical breakthroughs and famous patents to the people behind them.', general: 'Match famous inventions to their creators.' },
   clues: { medtech: 'Five clues, each easier than the last — name the medtech invention.', general: 'Five clues, each easier than the last — name the invention.' },
-  claims: { medtech: 'Put a medtech patent claim back together: “a” before “the”.', general: 'Rebuild a patent claim for a toaster, a tent or a thong.' },
+  claims: { medtech: 'Put a medtech patent claim back together: “a” before “the”.', general: 'Put the parts of a toaster, a tent or a thong back in order.' },
 };
 
 export function Hub() {
@@ -60,6 +61,7 @@ export function Hub() {
           <div className="mt-4">
             <DifficultyPicker />
           </div>
+          <StreakCard />
         </div>
 
         <SocialBanner />

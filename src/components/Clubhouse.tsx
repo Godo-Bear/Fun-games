@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -12,6 +12,10 @@ import {
   KeyRound,
   LockKeyhole,
   LogOut,
+  MessageCircle,
+  Send,
+  Trash2,
+  Timer,
   Moon,
   Plus,
   RefreshCw,
@@ -47,6 +51,11 @@ import {
   removeFriend,
   respondFriend,
   fetchPlayers,
+  fetchChat,
+  sendChat,
+  deleteChat,
+  createRace,
+  raceOutcome,
   sendFriendRequest,
   setLeaderboardHidden,
   setActiveGroupCode,
@@ -56,11 +65,18 @@ import {
   type FriendSummary,
   type GroupView,
   type Me,
+  type ChatMessage,
+  type RaceView,
 } from '../lib/social';
+import { readJSON, writeJSON } from '../lib/storage';
 import { copyText } from './GameShell';
 import { Modal } from './Modal';
 import { FeedbackButton } from './Feedback';
 import { AdminPanel } from './Admin';
+import { RankBadge } from './RankBadge';
+import { rankFor, TIERS } from '../lib/rank';
+import { todayNumber } from '../lib/daily';
+import { dailyStreak } from '../lib/streak';
 import { useToast } from './Toast';
 import { DailyLeaderboard } from './DailyBoard';
 
@@ -176,6 +192,9 @@ export function AuthForm({ reason }: { reason?: ReactNode }) {
 // ---------------------------------------------------------------- groups
 export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?: string; compact?: boolean }) {
   const { mode } = useApp();
+  useEffect(() => {
+    if (myId && group.champion?.id === myId) writeJSON('wasChampion', true);
+  }, [group.champion, myId]);
   const [scope, setScope] = useState<'all' | Mode>('all');
   const rows = useMemo(() => rankGroup(group, scope), [group, scope]);
   return (
@@ -193,6 +212,12 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
             ))}
           </div>
         </div>
+      )}
+      {!compact && group.champion && group.members[group.champion.id] && (
+        <p className="mb-3 rounded-lg bg-[#fff7d6] px-3 py-2 text-sm dark:bg-[#3b3520]">
+          👑 <strong>{group.members[group.champion.id].name}</strong> was last week’s champion with {group.champion.points} daily points.
+          {group.champion.id === myId && ' That’s you!'}
+        </p>
       )}
       <div className="overflow-x-auto rounded-lg border border-rule dark:border-rule-dark">
         <table className="w-full text-sm">
@@ -217,7 +242,13 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
               <tr key={r.id} className={`border-t border-rule dark:border-rule-dark ${r.id === myId ? 'bg-[#fff7d6] dark:bg-[#3b3520]' : ''}`}>
                 <td className="px-3 py-2.5 font-bold">{MEDALS[i] ?? i + 1}</td>
                 <td className="px-3 py-2.5 font-semibold">
+                  {group.champion?.id === r.id && (
+                    <span className="mr-1" title="Last week’s champion" aria-label="Last week’s champion">
+                      👑
+                    </span>
+                  )}
                   {r.name}
+                  <RankBadge rank={group.ranks?.[r.id]} short />
                   {r.id === group.hostId && <Crown size={14} className="ml-1 inline text-[#c9b458]" aria-label="Host" />}
                   {r.id === myId && <span className="ml-1 text-xs font-normal text-neutral-500">(you)</span>}
                 </td>
@@ -244,6 +275,7 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
             <li>Word game: 70 pts for 1 guess, down to 20 for 6. Groups game & Match: 50 pts minus 10 per mistake.</li>
             <li>Strands: 50 pts minus 10 per hint (min 20). Mini: 60 pts minus 1 per 10 seconds (min 20; 10 if you used Check/Reveal). Clues: 50 pts on clue 1, down to 10 on clue 5.</li>
             <li>No time limit — play whenever you like and climb the table.</li>
+            <li>👑 marks last week’s champion (most daily points, Monday to Sunday). 🥉🥈🥇💎 are monthly ranks.</li>
           </ul>
         </details>
       )}
@@ -410,6 +442,8 @@ function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
 
             <Leaderboard group={group} myId={myId} />
 
+            {isMember && myId && <GroupChat code={group.code} myId={myId} isHost={group.hostId === myId} />}
+
             {isMember && (
               <button
                 className="mt-8 flex items-center gap-1.5 text-sm text-red-600 hover:underline"
@@ -442,19 +476,163 @@ function GroupsTab({ me, code }: { me: Me | null; code?: string }) {
   );
 }
 
+/** Group chat: members only, last 100 messages, refreshed every few seconds while open. */
+function GroupChat({ code, myId, isHost }: { code: string; myId: string; isHost: boolean }) {
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetchChat(code)
+        .then((r) => alive && setMessages(r.messages))
+        .catch((e) => alive && setError((e as Error).message));
+    load();
+    const t = window.setInterval(() => document.visibilityState === 'visible' && load(), 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [code]);
+
+  // keep the newest message in view unless the reader has scrolled up
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const send = async () => {
+    const t = text.trim();
+    if (!t) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await sendChat(code, t);
+      setMessages(r.messages);
+      setText('');
+      atBottom.current = true;
+      writeJSON('chatted', true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: string) => {
+    try {
+      setMessages((await deleteChat(code, id)).messages);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  let lastDay = '';
+  return (
+    <section className="mt-8">
+      <h3 className="mb-3 flex items-center gap-2 font-serif text-2xl font-black">
+        <MessageCircle size={22} /> Group chat
+      </h3>
+      <div className="rounded-xl border border-rule bg-white dark:border-rule-dark dark:bg-night-2">
+        <div
+          ref={listRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          }}
+          className="h-72 space-y-2 overflow-y-auto p-3"
+          aria-label="Messages"
+          aria-live="polite"
+        >
+          {!messages && !error && <p className="py-10 text-center text-sm text-neutral-500">Loading chat…</p>}
+          {messages?.length === 0 && <p className="py-10 text-center text-sm text-neutral-500">No messages yet. Say g’day! 👋</p>}
+          {messages?.map((m) => {
+            const mine = m.userId === myId;
+            const day = new Date(m.at).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+            const showDay = day !== lastDay;
+            lastDay = day;
+            return (
+              <div key={m.id}>
+                {showDay && <div className="my-2 text-center text-[11px] font-semibold text-neutral-400">{day}</div>}
+                <div className={`group flex items-end gap-1.5 ${mine ? 'justify-end' : ''}`}>
+                  {(mine || isHost) && (
+                    <button onClick={() => remove(m.id)} className={`${mine ? 'order-0' : 'order-2'} rounded-full p-1 text-neutral-400 opacity-60 hover:bg-neutral-100 hover:opacity-100 dark:hover:bg-neutral-800`} aria-label="Delete message">
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                  <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? 'rounded-br-sm bg-ink text-white dark:bg-white dark:text-ink' : 'rounded-bl-sm bg-neutral-100 dark:bg-neutral-800'}`}>
+                    {!mine && <div className="text-[11px] font-bold text-[#8a6fd1]">{m.name}</div>}
+                    <p className="break-words whitespace-pre-wrap">{m.text}</p>
+                    <div className={`mt-0.5 text-[10px] ${mine ? 'text-white/60 dark:text-ink/60' : 'text-neutral-400'}`}>{new Date(m.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <form
+          className="flex gap-2 border-t border-rule p-2 dark:border-rule-dark"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value.slice(0, 300))}
+            placeholder="Message the group…"
+            aria-label="Message"
+            className="min-w-0 flex-1 rounded-full border border-rule bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-[#b4a7d6] dark:border-rule-dark dark:bg-night-2"
+          />
+          <button className="flex items-center gap-1 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white disabled:opacity-40 dark:bg-white dark:text-ink" disabled={busy || !text.trim()} aria-label="Send message">
+            <Send size={16} />
+          </button>
+        </form>
+      </div>
+      {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      <p className="mt-1 text-xs text-neutral-500">Only group members can see this. Be kind! {isHost ? 'As host, you can delete any message.' : ''}</p>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- friends & challenges
 function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onClose: () => void }) {
   const app = useApp();
   const [game, setGame] = useState<GameId>('wordle');
   const [mode, setMode] = useState<Mode>(app.mode);
+  const [kind, setKind] = useState<'challenge' | 'race'>('challenge');
   const { busy, error, setError, run } = useBusy();
   useEffect(() => setError(null), [friend, setError]);
   return (
     <Modal open={!!friend} onClose={onClose} title={friend ? `Challenge ${friend.username}` : ''}>
       {friend && (
         <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Type of challenge">
+            {(
+              [
+                ['challenge', '⚔️ Challenge', 'Play any time · most points wins'],
+                ['race', '⏱️ Live race', 'Play at the same time · fastest wins'],
+              ] as const
+            ).map(([k, label, sub]) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={`rounded-xl border-2 p-3 text-left ${kind === k ? 'border-ink bg-neutral-50 dark:border-white dark:bg-neutral-800' : 'border-rule dark:border-rule-dark'}`}
+              >
+                <div className="font-bold">{label}</div>
+                <div className="text-xs text-neutral-500">{sub}</div>
+              </button>
+            ))}
+          </div>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            You’ll both get the same puzzle — one neither of you has played. Highest points wins. No time limit.
+            {kind === 'race'
+              ? `You’ll both get the same brand-new puzzle and start together once you’re both ready. Fastest solve wins; each mistake adds 10 seconds. ${friend.username} needs to open the race too.`
+              : 'You’ll both get the same puzzle — one neither of you has played. Highest points wins. No time limit.'}
           </p>
           <div className="grid grid-cols-2 rounded-full border border-rule p-1 text-sm font-semibold dark:border-rule-dark">
             {(['medtech', 'general'] as const).map((m) => (
@@ -477,19 +655,35 @@ function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onC
             ))}
           </div>
           <ErrorBox error={error} />
-          <button
-            className={`${primary} w-full`}
-            disabled={busy}
-            onClick={() =>
-              run(() => createChallenge(friend, game, mode), `Challenge sent to ${friend.username}!`).then((c) => {
-                if (!c) return;
-                onClose();
-                if (!c.results[c.from]) app.play(c.puzzleId);
-              })
-            }
-          >
-            <Swords size={18} /> Send challenge & play
-          </button>
+          {kind === 'race' ? (
+            <button
+              className={`${primary} w-full`}
+              disabled={busy}
+              onClick={() =>
+                run(() => createRace(friend, game, mode), `Race invite sent to ${friend.username}!`).then((r) => {
+                  if (!r) return;
+                  onClose();
+                  app.go(`#/race/${r.id}`);
+                })
+              }
+            >
+              <Timer size={18} /> Start a race
+            </button>
+          ) : (
+            <button
+              className={`${primary} w-full`}
+              disabled={busy}
+              onClick={() =>
+                run(() => createChallenge(friend, game, mode), `Challenge sent to ${friend.username}!`).then((c) => {
+                  if (!c) return;
+                  onClose();
+                  if (!c.results[c.from]) app.play(c.puzzleId);
+                })
+              }
+            >
+              <Swords size={18} /> Send challenge & play
+            </button>
+          )}
         </div>
       )}
     </Modal>
@@ -566,7 +760,8 @@ function FriendsTab({ me }: { me: Me }) {
   const [username, setUsername] = useState('');
   const [challenging, setChallenging] = useState<FriendSummary | null>(null);
   const { busy, error, run } = useBusy();
-  const ranked = [...me.friends, { id: me.user.id, username: me.user.username, points: Object.values(me.results).reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0), solved: Object.values(me.results).filter((r) => r.won).length, played: [] }].sort(
+  const myRank = rankFor(Object.values(me.results), todayNumber())?.id ?? null;
+  const ranked = [...me.friends, { id: me.user.id, username: me.user.username, rank: myRank, points: Object.values(me.results).reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0), solved: Object.values(me.results).filter((r) => r.won).length, played: [] }].sort(
     // friends who hide their scores go last, unranked
     (a, b) => Number(!!('hidden' in a && a.hidden)) - Number(!!('hidden' in b && b.hidden)) || b.points - a.points,
   );
@@ -650,7 +845,8 @@ function FriendsTab({ me }: { me: Me }) {
                 <span className="w-7 text-lg font-bold">{'hidden' in f && f.hidden ? '–' : (MEDALS[i] ?? i + 1)}</span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold">
-                    {f.username} {f.id === me.user.id && <span className="text-xs font-normal text-neutral-500">(you)</span>}
+                    {f.username}
+                    <RankBadge rank={f.rank} short /> {f.id === me.user.id && <span className="text-xs font-normal text-neutral-500">(you)</span>}
                   </div>
                   <div className="text-xs text-neutral-500">{'hidden' in f && f.hidden ? 'Scores hidden' : `${f.points} pts · ${f.solved} solved`}</div>
                 </div>
@@ -723,6 +919,56 @@ export function ChallengeCard({ c, me, compact }: { c: ChallengeView; me: Me; co
   );
 }
 
+/** Live races: invites to join, races in progress, and recent results. */
+function RaceList({ races, me }: { races: RaceView[]; me: Me }) {
+  const { go } = useApp();
+  const myId = me.user.id;
+  const wins = races.filter((r) => raceOutcome(r, myId) === 'win').length;
+  return (
+    <section className="mb-8">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-serif text-2xl font-black">
+          <Timer size={22} /> Races
+        </h2>
+        <span className="text-sm text-neutral-600 dark:text-neutral-400">
+          Won <strong>{wins}</strong> of {races.filter((r) => r.status === 'done').length}
+        </span>
+      </div>
+      <ul className="space-y-2">
+        {races.map((r) => {
+          const other = r.from === myId ? r.toName : r.fromName;
+          const outcome = raceOutcome(r, myId);
+          const invite = r.status === 'waiting' && !r.ready[myId];
+          const label =
+            outcome === 'win' ? 'You won 🏆' : outcome === 'loss' ? `${other} won` : outcome === 'tie' ? 'Tie' : r.status === 'live' ? (r.results[myId] ? `Waiting for ${other}` : 'Racing now!') : invite ? (r.to === myId ? `${other} wants to race!` : 'Get ready') : `Waiting for ${other}`;
+          return (
+            <li key={r.id} className={`flex items-center gap-3 rounded-xl border p-3 ${invite || (r.status === 'live' && !r.results[myId]) ? 'border-[#c9b458] bg-[#fff7d6] dark:bg-[#3b3520]' : 'border-rule bg-white dark:border-rule-dark dark:bg-night-2'}`}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink" style={{ background: GAMES[r.game].color }}>
+                <GameIcon game={r.game} size={20} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-bold">
+                  {GAMES[r.game].name[r.mode]} vs {other}
+                </div>
+                <div className="text-xs text-neutral-500">{label}</div>
+              </div>
+              {r.status !== 'done' ? (
+                <button className={`${primary} !px-4 !py-2 text-sm`} onClick={() => go(`#/race/${r.id}`)}>
+                  {invite ? 'Join' : 'Open'}
+                </button>
+              ) : (
+                <button className={`${secondary} !px-3 !py-1.5`} onClick={() => go(`#/race/${r.id}`)}>
+                  View
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function ChallengesTab({ me }: { me: Me }) {
   const { go } = useApp();
   const open = me.challenges.filter((c) => c.status === 'open');
@@ -735,8 +981,10 @@ function ChallengesTab({ me }: { me: Me }) {
     },
     { win: 0, loss: 0, tie: 0 },
   );
+  const races = (me.races ?? []).filter((r) => r.status !== 'cancelled');
   return (
     <div className="mx-auto max-w-3xl">
+      {races.length > 0 && <RaceList races={races} me={me} />}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-serif text-2xl font-black">
           <Swords size={22} /> Challenges
@@ -785,6 +1033,18 @@ function achievements(me: Me) {
   const won = (game: GameId, test: (score: number, helped?: boolean) => boolean) => results(game).some((r) => r.won && test(r.score, r.helped));
   const total = results().length;
   const challengeWins = me.challenges.filter((c) => challengeState(c, me.user.id).tone === 'win').length;
+  const streak = dailyStreak(me);
+  const myId = me.user.id;
+  const raceWins = (me.races ?? []).filter((r) => raceOutcome(r, myId) === 'win');
+  // friends beaten in a challenge or a race
+  const beaten = new Set([
+    ...me.challenges.filter((c) => challengeState(c, myId).tone === 'win').map((c) => (c.from === myId ? c.to : c.from)),
+    ...raceWins.map((r) => (r.from === myId ? r.to : r.from)),
+  ]);
+  // remember the best rank reached (ranks drop each month)
+  const tierNow = rankFor(Object.values(me.results), todayNumber())?.tier ?? -1;
+  const bestTier = Math.max(tierNow, readJSON<number>('bestTier', -1));
+  if (bestTier > readJSON<number>('bestTier', -1)) writeJSON('bestTier', bestTier);
   return [
     { icon: '📄', name: 'First Filing', desc: 'Finish any puzzle', got: total > 0 },
     { icon: '🎯', name: 'Two-Guess Wonder', desc: 'Solve the word game in 2 guesses or fewer', got: won('wordle', (s) => s <= 2) },
@@ -802,7 +1062,64 @@ function achievements(me: Me) {
     { icon: '👥', name: 'Team Player', desc: 'Join a group', got: me.groups.length > 0 },
     { icon: '🦋', name: 'Social Butterfly', desc: 'Make 3 friends', got: me.friends.length >= 3 },
     { icon: '⚔️', name: 'Duellist', desc: 'Win a challenge', got: challengeWins > 0 },
+    { icon: '🕯️', name: 'On a Roll', desc: 'Play a daily 3 days in a row', got: streak.best >= 3 },
+    { icon: '📅', name: 'Week Warrior', desc: 'Keep a 7-day daily streak', got: streak.best >= 7 },
+    { icon: '🗓️', name: 'Monthly Machine', desc: 'Keep a 30-day daily streak', got: streak.best >= 30 },
+    { icon: '💯', name: 'Centurion', desc: 'Keep a 100-day daily streak', got: streak.best >= 100 },
+    { icon: '🧊', name: 'Saved by the Ice', desc: 'Have a streak freeze save your streak', got: streak.usedFreeze },
+    { icon: '✅', name: 'Perfect Week', desc: 'Play a daily every day from Monday to Sunday', got: streak.perfectWeek },
+    { icon: '🧠', name: 'No Help Needed', desc: 'Solve a Mini without Check or Reveal', got: won('mini', (_s, h) => !h) },
+    { icon: '🏹', name: 'Giant Slayer', desc: 'Beat 5 different friends in challenges or races', got: beaten.size >= 5 },
+    { icon: '🏁', name: 'Off the Line', desc: 'Win a live race', got: raceWins.length > 0 },
+    { icon: '🏎️', name: 'Speed Demon', desc: 'Win 5 live races', got: raceWins.length >= 5 },
+    { icon: '🥇', name: 'Going for Gold', desc: 'Reach Gold rank', got: bestTier >= 2 },
+    { icon: '💎', name: 'Diamond Standard', desc: 'Reach Diamond rank', got: bestTier >= 3 },
+    { icon: '👑', name: 'Crowned', desc: 'Be a group’s champion of the week', got: readJSON<boolean>('wasChampion', false) },
+    { icon: '💬', name: 'Chatterbox', desc: 'Send a message in a group chat', got: readJSON<boolean>('chatted', false) },
   ];
+}
+
+/** This month's rank, progress to the next one, and what happens at the end of the month. */
+function RankCard({ me }: { me: Me }) {
+  const today = todayNumber();
+  const r = rankFor(Object.values(me.results), today);
+  const daysLeft = r ? r.monthEnd - today + 1 : 0;
+  const prev = r ? TIERS[r.tier] : TIERS[0];
+  const next = r?.nextAt != null ? TIERS[r.tier + 1] : null;
+  const pct = r && next ? Math.min(100, Math.round(((r.monthPoints - prev.min) / (next.min - prev.min)) * 100)) : 100;
+  return (
+    <section className={card}>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="text-5xl" aria-hidden>
+          {r ? r.emoji : '🎖️'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold tracking-widest text-neutral-500 uppercase">Monthly rank</div>
+          <h3 className="font-serif text-2xl font-black">{r ? r.name : 'Unranked'}</h3>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            {!r
+              ? 'Score points on any daily puzzle to get a rank.'
+              : next
+                ? `${r.monthPoints} daily points this month · ${Math.max(0, next.min - r.monthPoints)} more for ${next.emoji} ${next.name}`
+                : `${r.monthPoints} daily points this month · top rank!`}
+          </p>
+        </div>
+      </div>
+      {r && (
+        <>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to next rank">
+            <div className="h-full rounded-full bg-gradient-to-r from-[#c9b458] to-[#6aaa64]" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-neutral-500">
+            {r.tier > 0
+              ? `New month in ${daysLeft} day${daysLeft === 1 ? '' : 's'}: you’ll drop to ${TIERS[r.tier - 1].emoji} ${TIERS[r.tier - 1].name}, then climb again with next month’s points.`
+              : `New month in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Bronze is the lowest rank, so you can’t drop.`}{' '}
+            Ranks: {TIERS.map((t) => `${t.emoji} ${t.min}+`).join(' · ')}
+          </p>
+        </>
+      )}
+    </section>
+  );
 }
 
 function ProfileTab({ me }: { me: Me }) {
@@ -838,6 +1155,8 @@ function ProfileTab({ me }: { me: Me }) {
           ))}
         </div>
       </section>
+
+      <RankCard me={me} />
 
       <section>
         <h3 className="mb-3 font-serif text-2xl font-black">By game</h3>

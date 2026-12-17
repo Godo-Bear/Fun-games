@@ -86,6 +86,18 @@ Clubhouse → profile → **Admin** (or `#/admin`) opens a vault keypad. Enter t
 
 Signed-in players occasionally see a small card on the home page: one saying they can add friends, and one saying they can send feedback. Tips start after 2 days, appear at most once a week, take turns, show each one at most twice, and stop for good once the player uses the feature or taps "Don't show this again". The timings are in `src/lib/tips.ts`.
 
+## Streaks, ranks, races and group chat
+
+- **Daily streak 🔥:** the home page counts days in a row with at least one daily played, with badges at 3, 7, 30 and 100 days. Every 7 days in a row earns a **streak freeze** 🧊 (up to 2), which saves the streak if you miss a day.
+- **Monthly ranks:** 🥉 Bronze, 🥈 Silver (400+ daily points in a month), 🥇 Gold (1200+), 💎 Diamond (2500+). When a new month starts you drop one rank (Diamond → Gold), then climb again with that month's points. Ranks show on your profile, friends list and group leaderboards (`src/lib/rank.ts`).
+- **Live races ⏱️:** challenge a friend and pick *Live race*. You both open the race, press *I'm ready*, and a 5-second countdown starts the same brand-new puzzle for both. The server times each player. Fastest solve wins, and each mistake adds 10 seconds. Races are practice and don't affect leaderboards.
+- **Group chat:** members can chat under the group leaderboard (last 100 messages, up to 30 per person per day). You can delete your own messages, and the host can delete any. Messages from other players can take a few seconds to appear.
+- **Weekly champion 👑:** the member with the most daily points last week (Monday–Sunday, Sydney time) gets a crown on the group leaderboard.
+- **More achievements:** streak milestones, Saved by the Ice, Perfect Week, No Help Needed, Giant Slayer, race wins, Gold and Diamond ranks, Crowned and Chatterbox.
+- **Tangles / Sutures spangram hint:** find 3 theme words and the spangram's first and last letters are circled in gold (free).
+- **KV writes:** chat messages and races each use KV writes, so a very chatty group uses more of the free plan's ~1,000 writes a day.
+- `npm run test:social` tests ranks, the weekly champion, chat rules and race timing offline.
+
 ## Leaderboard privacy
 
 Players choose whether their scores are shown: Clubhouse → profile → **Show me on leaderboards**. Turning it off straight away removes them from the public daily leaderboard (earlier days too), hides their scores on group leaderboards (they stay in the member list), and shows "Scores hidden" on friends' lists. They also drop out of the **Find players** list. They still see their own scores everywhere, and challenge results between two players still show. Turning it back on restores everything.

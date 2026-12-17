@@ -1,5 +1,6 @@
 // Client for accounts, friends, challenges and groups (server/api.ts).
 import { markTipDone } from './tips';
+import type { TierId } from './rank';
 import { POINT_FACTOR } from './difficulty';
 import { useEffect, useState } from 'react';
 import type { GameId, Mode } from '../data/types';
@@ -35,6 +36,34 @@ export interface FriendSummary {
   played: string[];
   /** this friend hides their scores */
   hidden?: boolean;
+  /** monthly rank tier (see lib/rank.ts) */
+  rank?: TierId | null;
+}
+
+export interface RaceView {
+  id: string;
+  from: string;
+  to: string;
+  fromName: string;
+  toName: string;
+  game: GameId;
+  mode: Mode;
+  puzzleId: string;
+  createdAt: number;
+  status: 'waiting' | 'live' | 'done' | 'cancelled';
+  ready: Record<string, boolean>;
+  startAt: number | null;
+  results: Record<string, { won: boolean; mistakes: number; ms: number; total: number }>;
+  /** server clock when this was sent (races fetched directly) */
+  now?: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  userId: string;
+  name: string;
+  text: string;
+  at: number;
 }
 
 export interface ChallengeView {
@@ -64,6 +93,7 @@ export interface Me {
   outgoing: { id: string; username: string }[];
   challenges: ChallengeView[];
   groups: GroupRef[];
+  races?: RaceView[];
 }
 
 export interface GroupView {
@@ -73,6 +103,10 @@ export interface GroupView {
   createdAt: number;
   members: Record<string, { name: string; joinedAt: number; hidden?: boolean }>;
   scores: Record<string, Record<string, { game: GameId; mode: Mode; points: number; won: boolean; at: number }>>;
+  /** members' monthly ranks (hidden members left out) */
+  ranks?: Record<string, TierId>;
+  /** last week's top scorer */
+  champion?: { id: string; points: number } | null;
 }
 
 /** Points for a finished puzzle (max 70 for a 1-guess word game; most games top out at 50). */
@@ -338,7 +372,9 @@ export function challengeState(c: ChallengeView, myId: string) {
 /** Count of things needing attention: friend requests and challenges awaiting your play. */
 export function notificationCount() {
   if (!me) return 0;
-  return me.incoming.length + me.challenges.filter((c) => c.status === 'open' && !c.results[me!.user.id]).length;
+  const myId = me.user.id;
+  const races = (me.races ?? []).filter((r) => r.to === myId && r.status === 'waiting' && !r.ready[myId]).length;
+  return me.incoming.length + me.challenges.filter((c) => c.status === 'open' && !c.results[myId]).length + races;
 }
 
 // ---------- groups ----------
@@ -353,6 +389,55 @@ export const setActiveGroupCode = (code: string | null) => {
 };
 
 export const fetchGroup = (code: string) => api<GroupView>(`/groups/${code}`);
+
+// ---------- group chat ----------
+export const fetchChat = (code: string) => api<{ messages: ChatMessage[] }>(`/groups/${code}/chat`);
+export const sendChat = (code: string, text: string) => api<{ messages: ChatMessage[] }>(`/groups/${code}/chat`, { text });
+export const deleteChat = (code: string, id: string) => api<{ messages: ChatMessage[] }>(`/groups/${code}/chat/delete`, { id });
+
+// ---------- races ----------
+/** A fresh practice round neither player has seen. */
+const racePuzzleId = (mode: Mode, game: GameId) => `x-${mode}-${game}-${Math.floor(100_000 + Math.random() * 899_900_000)}`;
+export async function createRace(friend: FriendSummary, game: GameId, mode: Mode) {
+  const r = await api<RaceView>('/races', { to: friend.id, game, mode, puzzleId: racePuzzleId(mode, game) });
+  await refreshMe();
+  return r;
+}
+export const fetchRace = (id: string) => api<RaceView>(`/races/${id}`);
+export const readyRace = (id: string) => api<RaceView>(`/races/${id}/ready`, {});
+export const finishRace = (id: string, won: boolean, mistakes: number) => api<RaceView>(`/races/${id}/finish`, { won, mistakes });
+export const cancelRace = async (id: string) => {
+  const r = await api<RaceView>(`/races/${id}/cancel`, {});
+  await refreshMe();
+  return r;
+};
+
+/** Mistakes in a finished round, for race times (each adds 10 seconds). */
+export function raceMistakes(game: GameId, r: PuzzleResult): number {
+  switch (game) {
+    case 'wordle':
+    case 'clues':
+    case 'claims':
+      return Math.max(0, r.score - 1); // guesses / clues / checks after the first
+    case 'connections':
+    case 'inventors':
+    case 'strands':
+      return r.score; // mistakes, or hints used
+    case 'mini':
+      return r.helped ? 3 : 0; // used Check or Reveal
+  }
+}
+
+/** Who won a race, from one player's point of view. */
+export function raceOutcome(r: RaceView, myId: string): 'win' | 'loss' | 'tie' | null {
+  const otherId = r.from === myId ? r.to : r.from;
+  const a = r.results[myId];
+  const b = r.results[otherId];
+  if (!a || !b) return null;
+  if (a.won !== b.won) return a.won ? 'win' : 'loss';
+  if (!a.won) return 'tie';
+  return a.total === b.total ? 'tie' : a.total < b.total ? 'win' : 'loss';
+}
 
 export async function createGroup(name: string) {
   const g = await api<GroupView>('/groups', { name });
