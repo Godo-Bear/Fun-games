@@ -275,7 +275,7 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
             <li>Word game: 70 pts for 1 guess, down to 20 for 6. Groups game & Match: 50 pts minus 10 per mistake.</li>
             <li>Strands: 50 pts minus 10 per hint (min 20). Mini: 60 pts minus 1 per 10 seconds (min 20; 10 if you used Check/Reveal). Clues: 50 pts on clue 1, down to 10 on clue 5.</li>
             <li>No time limit — play whenever you like and climb the table.</li>
-            <li>👑 marks last week’s champion (most daily points, Monday to Sunday). 🥉🥈🥇💎 are monthly ranks.</li>
+            <li>👑 marks last week’s champion (most daily points, Monday to Sunday). 🥉🥈🥇💎🌟🔮🏆 are monthly ranks.</li>
           </ul>
         </details>
       )}
@@ -1074,6 +1074,8 @@ function achievements(me: Me) {
     { icon: '🏎️', name: 'Speed Demon', desc: 'Win 5 live races', got: raceWins.length >= 5 },
     { icon: '🥇', name: 'Going for Gold', desc: 'Reach Gold rank', got: bestTier >= 2 },
     { icon: '💎', name: 'Diamond Standard', desc: 'Reach Diamond rank', got: bestTier >= 3 },
+    { icon: '🌟', name: 'Mastermind', desc: 'Reach Master rank', got: bestTier >= 4 },
+    { icon: '🏆', name: 'Living Legend', desc: 'Reach Legend rank', got: bestTier >= 6 },
     { icon: '👑', name: 'Crowned', desc: 'Be a group’s champion of the week', got: readJSON<boolean>('wasChampion', false) },
     { icon: '💬', name: 'Chatterbox', desc: 'Send a message in a group chat', got: readJSON<boolean>('chatted', false) },
   ];

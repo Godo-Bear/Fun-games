@@ -89,7 +89,7 @@ Signed-in players occasionally see a small card on the home page: one saying the
 ## Streaks, ranks, races and group chat
 
 - **Daily streak 🔥:** the home page counts days in a row with at least one daily played, with badges at 3, 7, 30 and 100 days. Every 7 days in a row earns a **streak freeze** 🧊 (up to 2), which saves the streak if you miss a day.
-- **Monthly ranks:** 🥉 Bronze, 🥈 Silver (400+ daily points in a month), 🥇 Gold (1200+), 💎 Diamond (2500+). When a new month starts you drop one rank (Diamond → Gold), then climb again with that month's points. Ranks show on your profile, friends list and group leaderboards (`src/lib/rank.ts`).
+- **Monthly ranks:** 🥉 Bronze, 🥈 Silver (400+ daily points in a month), 🥇 Gold (1200+), 💎 Diamond (2500+), 🌟 Master (4000+), 🔮 Grandmaster (6000+), 🏆 Legend (9000+). When a new month starts you drop one rank (Legend → Grandmaster, Diamond → Gold), then climb again with that month's points. Ranks show on your profile, friends list and group leaderboards (`src/lib/rank.ts`).
 - **Live races ⏱️:** challenge a friend and pick *Live race*. You both open the race, press *I'm ready*, and a 5-second countdown starts the same brand-new puzzle for both. The server times each player. Fastest solve wins, and each mistake adds 10 seconds. Races are practice and don't affect leaderboards.
 - **Group chat:** members can chat under the group leaderboard (last 100 messages, up to 30 per person per day). You can delete your own messages, and the host can delete any. Messages from other players can take a few seconds to appear.
 - **Weekly champion 👑:** the member with the most daily points last week (Monday–Sunday, Sydney time) gets a crown on the group leaderboard.

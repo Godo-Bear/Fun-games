@@ -23,6 +23,10 @@ if (rankFor(diamondJan, feb10)?.id !== 'gold') fail(`Diamond should drop to Gold
 if (rankFor(diamondJan, mar10)?.id !== 'silver') fail('two months later should be Silver');
 if (rankFor([...diamondJan, { day: feb10, points: 2500 }], feb10)?.id !== 'diamond') fail('climb back to Diamond with this month’s points');
 if (rankFor([{ day: jan15, points: 50 }], day(2026, 6, 1))?.id !== 'bronze') fail('never below Bronze once ranked');
+const legend = [{ day: jan15, points: 9500 }];
+if (rankFor(legend, jan15)?.id !== 'legend' || rankFor(legend, jan15)?.nextAt !== null) fail('9500 should be Legend, the top rank');
+if (rankFor(legend, feb10)?.id !== 'grandmaster' || rankFor(legend, mar10)?.id !== 'master') fail('Legend should drop one rank a month');
+if (rankFor([{ day: jan15, points: 4100 }], jan15)?.id !== 'master' || rankFor([{ day: jan15, points: 6000 }], jan15)?.id !== 'grandmaster') fail('Master/Grandmaster thresholds');
 const g = rankFor([{ day: feb10, points: 1300 }], feb10)!;
 if (g.id !== 'gold' || g.nextAt !== 2500 || g.monthPoints !== 1300 || g.monthEnd !== day(2026, 2, 28)) fail(`gold info ${JSON.stringify(g)}`);
 if (weekOfDay(day(2026, 1, 5)) !== weekOfDay(day(2026, 1, 11)) || weekOfDay(day(2026, 1, 11)) === weekOfDay(day(2026, 1, 12))) fail('weeks run Monday to Sunday');

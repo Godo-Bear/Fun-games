@@ -9,6 +9,9 @@ export const TIERS = [
   { id: 'silver', name: 'Silver', emoji: '🥈', min: 400 },
   { id: 'gold', name: 'Gold', emoji: '🥇', min: 1200 },
   { id: 'diamond', name: 'Diamond', emoji: '💎', min: 2500 },
+  { id: 'master', name: 'Master', emoji: '🌟', min: 4000 },
+  { id: 'grandmaster', name: 'Grandmaster', emoji: '🔮', min: 6000 },
+  { id: 'legend', name: 'Legend', emoji: '🏆', min: 9000 },
 ] as const;
 
 export type TierId = (typeof TIERS)[number]['id'];
@@ -23,7 +26,7 @@ export interface RankInfo {
   monthPoints: number;
   /** the tier this month started at (one below last month's) */
   floor: number;
-  /** points this month needed for the next tier, or null at Diamond */
+  /** points this month needed for the next tier, or null at the top tier */
   nextAt: number | null;
   /** last day number of this month (ranks drop the day after) */
   monthEnd: number;
