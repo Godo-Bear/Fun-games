@@ -4,6 +4,7 @@ import {
   Award,
   Check,
   Copy,
+  Search,
   Eye,
   EyeOff,
   Crown,
@@ -44,6 +45,7 @@ import {
   refreshMe,
   removeFriend,
   respondFriend,
+  fetchPlayers,
   sendFriendRequest,
   setLeaderboardHidden,
   setActiveGroupCode,
@@ -56,6 +58,7 @@ import {
 } from '../lib/social';
 import { copyText } from './GameShell';
 import { Modal } from './Modal';
+import { FeedbackButton } from './Feedback';
 import { useToast } from './Toast';
 import { DailyLeaderboard } from './DailyBoard';
 
@@ -489,12 +492,79 @@ function ChallengeModal({ friend, onClose }: { friend: FriendSummary | null; onC
   );
 }
 
+/** Lists everyone with an account (hidden players excepted) with a one-tap Add button. */
+function PlayerFinder({ me }: { me: Me }) {
+  const [players, setPlayers] = useState<{ id: string; username: string }[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [q, setQ] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const { busy, error, run } = useBusy();
+  useEffect(() => {
+    fetchPlayers()
+      .then(setPlayers)
+      .catch((e) => setLoadError((e as Error).message));
+  }, []);
+  const friends = new Set(me.friends.map((f) => f.id));
+  const outgoing = new Set(me.outgoing.map((f) => f.id));
+  const incoming = new Set(me.incoming.map((f) => f.id));
+  const query = q.trim().toLowerCase();
+  const list = (players ?? []).filter((p) => p.id !== me.user.id && (!query || p.username.toLowerCase().includes(query)));
+  const shown = showAll || query ? list : list.slice(0, 30);
+
+  return (
+    <section className={card}>
+      <h2 className="mb-3 flex items-center gap-2 font-bold">
+        <Search size={18} /> Find players {players && <span className="text-sm font-normal text-neutral-500">({list.length})</span>}
+      </h2>
+      <input className={`${input} !py-2`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search usernames" aria-label="Search players" />
+      <ErrorBox error={error || loadError} />
+      {!players && !loadError && <p className="mt-3 text-sm text-neutral-500">Loading players…</p>}
+      {players && list.length === 0 && <p className="mt-3 text-sm text-neutral-500">{query ? 'No one by that name.' : 'No other players yet. Share the site!'}</p>}
+      <ul className="mt-3 max-h-80 space-y-1 overflow-y-auto pr-1">
+        {shown.map((p) => (
+          <li key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#b4a7d6] text-xs font-black text-ink">{p.username[0].toUpperCase()}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{p.username}</span>
+            {friends.has(p.id) ? (
+              <span className="flex items-center gap-1 text-xs font-semibold text-[#6aaa64]">
+                <Check size={14} /> Friends
+              </span>
+            ) : outgoing.has(p.id) ? (
+              <span className="text-xs text-neutral-500">Requested</span>
+            ) : incoming.has(p.id) ? (
+              <button className={`${secondary} !px-3 !py-1`} disabled={busy} onClick={() => run(() => respondFriend(p.id, true), `You and ${p.username} are now friends!`)}>
+                Accept
+              </button>
+            ) : (
+              <button
+                className={`${secondary} !px-3 !py-1`}
+                disabled={busy}
+                aria-label={`Add ${p.username}`}
+                onClick={() => run(() => sendFriendRequest(p.username), (r) => (r.status === 'friends' ? `You and ${r.username} are now friends!` : `Request sent to ${r.username}`))}
+              >
+                <UserPlus size={14} /> Add
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!showAll && !query && list.length > shown.length && (
+        <button className="mt-2 text-sm font-semibold underline" onClick={() => setShowAll(true)}>
+          Show all {list.length}
+        </button>
+      )}
+      <p className="mt-2 text-xs text-neutral-500">Players who hide themselves from leaderboards aren’t listed.</p>
+    </section>
+  );
+}
+
 function FriendsTab({ me }: { me: Me }) {
   const [username, setUsername] = useState('');
   const [challenging, setChallenging] = useState<FriendSummary | null>(null);
   const { busy, error, run } = useBusy();
   const ranked = [...me.friends, { id: me.user.id, username: me.user.username, points: Object.values(me.results).reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0), solved: Object.values(me.results).filter((r) => r.won).length, played: [] }].sort(
-    (a, b) => b.points - a.points,
+    // friends who hide their scores go last, unranked
+    (a, b) => Number(!!('hidden' in a && a.hidden)) - Number(!!('hidden' in b && b.hidden)) || b.points - a.points,
   );
 
   return (
@@ -521,6 +591,8 @@ function FriendsTab({ me }: { me: Me }) {
             Your username is <strong>{me.user.username}</strong> — share it so friends can add you.
           </p>
         </section>
+
+        <PlayerFinder me={me} />
 
         {me.incoming.length > 0 && (
           <section className={card}>
@@ -571,19 +643,17 @@ function FriendsTab({ me }: { me: Me }) {
           <ul className="space-y-2">
             {ranked.map((f, i) => (
               <li key={f.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-4 ${f.id === me.user.id ? 'border-[#c9b458] bg-[#fff7d6] dark:bg-[#3b3520]' : 'border-rule bg-white dark:border-rule-dark dark:bg-night-2'}`}>
-                <span className="w-7 text-lg font-bold">{MEDALS[i] ?? i + 1}</span>
+                <span className="w-7 text-lg font-bold">{'hidden' in f && f.hidden ? '–' : (MEDALS[i] ?? i + 1)}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold">
+                  <div className="truncate font-bold">
                     {f.username} {f.id === me.user.id && <span className="text-xs font-normal text-neutral-500">(you)</span>}
                   </div>
-                  <div className="text-xs text-neutral-500">
-                    {f.points} pts · {f.solved} solved
-                  </div>
+                  <div className="text-xs text-neutral-500">{'hidden' in f && f.hidden ? 'Scores hidden' : `${f.points} pts · ${f.solved} solved`}</div>
                 </div>
                 {f.id !== me.user.id && (
                   <>
-                    <button className={`${primary} !px-4 !py-2 text-sm`} onClick={() => setChallenging(f as FriendSummary)}>
-                      <Swords size={16} /> Challenge
+                    <button className={`${primary} !px-4 !py-2 text-sm`} onClick={() => setChallenging(f as FriendSummary)} aria-label={`Challenge ${f.username}`}>
+                      <Swords size={16} /> <span className="hidden sm:inline">Challenge</span>
                     </button>
                     <button
                       className="rounded-full p-2 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-800"
@@ -805,19 +875,19 @@ function ProfileTab({ me }: { me: Me }) {
       <section className={`${card} flex flex-wrap items-center gap-4`}>
         {me.user.hidden ? <EyeOff size={22} className="shrink-0" /> : <Eye size={22} className="shrink-0" />}
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold">Show me on the daily leaderboard</h3>
+          <h3 className="font-bold">Show me on leaderboards</h3>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             {me.user.hidden
-              ? 'You’re hidden. Your name and scores are kept off the public board for everyone. Friends and groups you’ve joined can still see your scores.'
-              : 'Everyone can see your name and daily points on the public board. Turn this off to stay hidden. Friends and groups still see your scores.'}
+              ? 'You’re hidden. Your scores are kept off the public daily board, your groups’ leaderboards and your friends’ lists. You can still see your own scores everywhere.'
+              : 'Everyone can see your name and daily points on the public board, in your groups and on your friends’ lists. Turn this off to hide your scores.'}
           </p>
         </div>
         <button
           role="switch"
           aria-checked={!me.user.hidden}
-          aria-label="Show me on the daily leaderboard"
+          aria-label="Show me on leaderboards"
           disabled={busy}
-          onClick={() => run(() => setLeaderboardHidden(!me.user.hidden), me.user.hidden ? 'You’re back on the leaderboard' : 'Hidden from the leaderboard')}
+          onClick={() => run(() => setLeaderboardHidden(!me.user.hidden), me.user.hidden ? 'You’re back on the leaderboards' : 'Hidden from leaderboards')}
           className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${me.user.hidden ? 'bg-neutral-300 dark:bg-neutral-600' : 'bg-[#6aaa64]'}`}
         >
           <span className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${me.user.hidden ? '' : 'translate-x-5'}`} />
@@ -825,6 +895,7 @@ function ProfileTab({ me }: { me: Me }) {
       </section>
 
       <section className="flex flex-wrap gap-3 border-t border-rule pt-6 dark:border-rule-dark">
+        <FeedbackButton className={secondary} />
         <button className={secondary} onClick={() => setPwOpen(true)}>
           <KeyRound size={16} /> Change password
         </button>

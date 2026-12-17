@@ -32,6 +32,8 @@ export interface FriendSummary {
   points: number;
   solved: number;
   played: string[];
+  /** this friend hides their scores */
+  hidden?: boolean;
 }
 
 export interface ChallengeView {
@@ -68,7 +70,7 @@ export interface GroupView {
   name: string;
   hostId: string;
   createdAt: number;
-  members: Record<string, { name: string; joinedAt: number }>;
+  members: Record<string, { name: string; joinedAt: number; hidden?: boolean }>;
   scores: Record<string, Record<string, { game: GameId; mode: Mode; points: number; won: boolean; at: number }>>;
 }
 
@@ -226,11 +228,13 @@ export async function logOut() {
 
 export const changePassword = (oldPassword: string, newPassword: string) => api('/auth/password', { oldPassword, newPassword });
 
-/** Show or hide this player on the public daily leaderboard (friends and groups still see scores). */
+/** Show or hide this player's scores on the public daily leaderboard, groups and friends' lists. */
 export async function setLeaderboardHidden(hidden: boolean) {
   await api('/me/visibility', { hidden });
   await refreshMe();
 }
+
+export const sendFeedback = (kind: string, text: string, page: string) => api('/feedback', { kind, text, page });
 
 // ---------- me & results ----------
 export async function refreshMe() {
@@ -268,6 +272,9 @@ export async function pushResults() {
 export const fetchDailyBoard = (day: number) => api<DailyBoard>(`/daily/${day}`);
 
 // ---------- friends ----------
+/** Everyone with an account who hasn't hidden themselves, A–Z. */
+export const fetchPlayers = async () => (await api<{ players: { id: string; username: string }[] }>('/players')).players;
+
 export const sendFriendRequest = async (username: string) => {
   const r = await api<{ status: 'friends' | 'requested'; username: string }>('/friends/request', { username });
   await refreshMe();
@@ -365,7 +372,9 @@ export async function leaveGroup(code: string) {
 
 /** Leaderboard rows for a group, best first. */
 export function rankGroup(group: GroupView, scope: 'all' | Mode = 'all') {
+  // hidden members aren't ranked (the server only sends their scores to themselves)
   return Object.entries(group.members)
+    .filter(([, m]) => !m.hidden)
     .map(([id, m]) => {
       const results = Object.values(group.scores[id] ?? {}).filter((r) => scope === 'all' || r.mode === scope);
       const byGame = Object.fromEntries(GAME_ORDER.map((g) => [g, 0])) as Record<GameId, number>;

@@ -73,7 +73,7 @@ export default {
           headers: { 'content-type': 'application/json' },
         });
       }
-      return handleApi(request, env.GROUPS, url.pathname);
+      return handleApi(request, env.GROUPS, url.pathname, { adminToken: env.ADMIN_TOKEN });
     }
     return env.ASSETS.fetch(request);
   },

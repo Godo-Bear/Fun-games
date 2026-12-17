@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GameId, Mode } from './data/types';
+import { FeedbackInbox } from './components/Feedback';
 import { PUZZLES, locatePuzzle } from './data';
 import { AppContext, type AppCtx } from './lib/app';
 import { readJSON, writeJSON } from './lib/storage';
@@ -21,13 +22,14 @@ import { Inventors } from './games/Inventors';
 import { Clues } from './games/Clues';
 import { Claims } from './games/Claims';
 
-type Route = { screen: 'hub' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
+type Route = { screen: 'hub' } | { screen: 'inbox' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
 const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login'];
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
   if (a === 'play' && b && (locatePuzzle(b) || parseUnlimited(b))) return { screen: 'play', id: b };
+  if (a === 'feedback-inbox') return { screen: 'inbox' };
   if (TABS.includes(a as ClubTab)) return { screen: 'club', tab: a as ClubTab, code: a === 'groups' ? b?.toUpperCase() : undefined };
   return { screen: 'hub' };
 }
@@ -164,7 +166,9 @@ export function App() {
   return (
     <AppContext.Provider value={ctx}>
       <ToastProvider>
-        {!auth && route.screen !== 'club' ? (
+        {route.screen === 'inbox' ? (
+          <FeedbackInbox />
+        ) : !auth && route.screen !== 'club' ? (
           <Welcome />
         ) : route.screen === 'play' ? (
           <GameScreen key={route.id} id={route.id} />

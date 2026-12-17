@@ -70,7 +70,15 @@ To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the 
 
 ## Leaderboard privacy
 
-Players choose whether they appear on the public daily leaderboard: Clubhouse → profile → **Show me on the daily leaderboard**. Turning it off removes their name and points from the board straight away, including earlier days. Friends and groups they've joined still see their scores, since those are people they chose. Turning it back on restores their entries.
+Players choose whether their scores are shown: Clubhouse → profile → **Show me on leaderboards**. Turning it off straight away removes them from the public daily leaderboard (earlier days too), hides their scores on group leaderboards (they stay in the member list), and shows "Scores hidden" on friends' lists. They also drop out of the **Find players** list. They still see their own scores everywhere, and challenge results between two players still show. Turning it back on restores everything.
+
+## Finding friends
+
+The Friends tab has a **Find players** list of everyone with an account (except hidden players), with search and a one-tap **Add** button. You need to be signed in to see it.
+
+## Feedback
+
+Players can send feedback (idea, bug, puzzle problem or other) from the home page footer, their profile, or "Something wrong with this puzzle?" after finishing a game. Each player can send up to 10 a day. To read it, open `#/feedback-inbox` on your site (for example `https://<your-site>/#/feedback-inbox`) and enter your `ADMIN_TOKEN`. Feedback is kept for a year, and you can delete messages there.
 
 ## Difficulty
 

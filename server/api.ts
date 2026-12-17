@@ -3,7 +3,7 @@
 // Storage is a single KV namespace (bound as GROUPS for historical reasons).
 //
 // Keys
-//   user:<lowercase username>  -> UserRecord (login lookup)
+//   user:<lowercase username>  -> UserRecord (login lookup); metadata { i: id, u: username, h: hidden } for the player list
 //   profile:<userId>           -> Profile (username, results, group codes)
 //   sess:<token>               -> { userId }  (expires after 60 days)
 //   friends:<userId>           -> Friends
@@ -11,6 +11,8 @@
 //   challenge:<id>             -> Challenge
 //   group:<CODE>               -> GroupMeta
 //   fail:<lowercase username>  -> failed-login counter (expires after 15 minutes)
+//   fb:<newest-first stamp>:<rand> -> Feedback (kept a year; read with the admin token)
+//   fbn:<userId>:<day>         -> feedback sent today (rate limit)
 //   dl:<day>:<userId>          -> empty value; metadata holds that player's daily-puzzle totals for the day
 //                                 (read back with a single list call for the global daily leaderboard)
 
@@ -58,7 +60,7 @@ interface Profile {
   createdAt: number;
   results: Record<string, Result>;
   groups: string[];
-  /** true: kept off the public daily leaderboard (friends and groups still see scores) */
+  /** true: scores kept off the public daily leaderboard, groups and friends' lists */
   hidden?: boolean;
 }
 
@@ -105,6 +107,14 @@ const DAILY_TTL = 8 * DAY;
 // day numbers count from 1 Jan 2026 in the player's local time; allow for time zones either side of UTC
 const serverDay = () => Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000);
 const boardCache = new Map<number, { at: number; data: unknown }>();
+let playersCache: { at: number; data: { id: string; username: string }[] } | null = null;
+
+/** Metadata on user:<name>, so the player list needs only one KV list call. */
+interface UserMeta {
+  i: string;
+  u: string;
+  h?: 1;
+}
 
 class HttpError extends Error {
   constructor(
@@ -136,9 +146,25 @@ function safeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-export async function handleApi(request: Request, kv: KVLike, pathname: string): Promise<Response> {
+export interface ApiOptions {
+  /** ADMIN_TOKEN secret: lets the owner read feedback */
+  adminToken?: string;
+}
+
+interface Feedback {
+  kind: string;
+  text: string;
+  page: string;
+  userId: string;
+  username: string;
+  at: number;
+}
+
+const FEEDBACK_KINDS = new Set(['idea', 'bug', 'puzzle', 'other']);
+
+export async function handleApi(request: Request, kv: KVLike, pathname: string, opts: ApiOptions = {}): Promise<Response> {
   try {
-    return await route(request, kv, pathname);
+    return await route(request, kv, pathname, opts);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
     console.error(e);
@@ -146,7 +172,7 @@ export async function handleApi(request: Request, kv: KVLike, pathname: string):
   }
 }
 
-async function route(request: Request, kv: KVLike, pathname: string): Promise<Response> {
+async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOptions): Promise<Response> {
   const method = request.method.toUpperCase();
   const parts = pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   let body: Record<string, unknown> = {};
@@ -177,9 +203,17 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
     await put(`sess:${token}`, { userId }, SESSION_TTL);
     return token;
   };
+  /** Saves a login record, keeping the player-list metadata in step. */
+  const putUser = async (user: UserRecord, hidden: boolean) => {
+    const meta: UserMeta = { i: user.id, u: user.username, ...(hidden ? { h: 1 as const } : {}) };
+    await kv.put(`user:${user.username.toLowerCase()}`, JSON.stringify(user), { metadata: meta });
+    playersCache = null;
+  };
   const getFriends = async (id: string) => (await get<Friends>(`friends:${id}`)) ?? { friends: [], incoming: [], outgoing: [] };
   const summary = (p: Profile) => {
     const results = Object.values(p.results);
+    // a hidden player's scores aren't shown to friends (played ids stay, so challenges avoid puzzles they've done)
+    if (p.hidden) return { id: p.id, username: p.username, points: 0, solved: 0, played: Object.keys(p.results), hidden: true };
     return {
       id: p.id,
       username: p.username,
@@ -252,7 +286,7 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       const salt = randomHex(16);
       const user: UserRecord = { id, username, salt, hash: await hashPassword(password, salt), createdAt: Date.now() };
       const profile: Profile = { id, username, createdAt: user.createdAt, results: {}, groups: [] };
-      await put(`user:${lower}`, user);
+      await putUser(user, false);
       await put(`profile:${id}`, profile);
       return json({ token: await newSession(id), user: { id, username } }, 201);
     }
@@ -281,7 +315,7 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       if (next.length < 6 || next.length > 200) throw new HttpError(400, 'Passwords need at least 6 characters');
       user.salt = randomHex(16);
       user.hash = await hashPassword(next, user.salt);
-      await put(`user:${me.username.toLowerCase()}`, user);
+      await putUser(user, !!me.hidden);
       return json({ ok: true });
     }
   }
@@ -358,8 +392,72 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
       const today = serverDay();
       const days = new Set(Object.values(me.results).map((r) => r.day).filter((d): d is number => d !== undefined && d >= today - 8 && d <= today + 2));
       for (const day of days) await syncDaily(me, day);
+      const user = await get<UserRecord>(`user:${me.username.toLowerCase()}`);
+      if (user) await putUser(user, hidden);
     }
     return json({ hidden });
+  }
+
+  // ---------- player list (for adding friends) ----------
+  if (parts[0] === 'players' && parts.length === 1 && method === 'GET') {
+    await auth();
+    if (!playersCache || Date.now() - playersCache.at > 60_000) {
+      const out: { id: string; username: string }[] = [];
+      let cursor: string | undefined;
+      let backfilled = 0;
+      for (let page = 0; page < 5; page++) {
+        const res = await kv.list<UserMeta>({ prefix: 'user:', cursor });
+        for (const k of res.keys) {
+          let m = k.metadata;
+          // accounts made before the player list existed: add the metadata once
+          if (!m?.i && backfilled < 40) {
+            backfilled++;
+            const user = await get<UserRecord>(k.name);
+            if (!user) continue;
+            const profile = await get<Profile>(`profile:${user.id}`);
+            await putUser(user, !!profile?.hidden);
+            m = { i: user.id, u: user.username, ...(profile?.hidden ? { h: 1 as const } : {}) };
+          }
+          if (m?.i && !m.h) out.push({ id: m.i, username: m.u });
+        }
+        if (res.list_complete || !res.cursor) break;
+        cursor = res.cursor;
+      }
+      out.sort((a, b) => a.username.localeCompare(b.username, 'en', { sensitivity: 'base' }));
+      playersCache = { at: Date.now(), data: out };
+    }
+    return json({ players: playersCache.data });
+  }
+
+  // ---------- feedback ----------
+  if (parts[0] === 'feedback' && parts.length === 1 && method === 'POST') {
+    const me = await auth();
+    const text = typeof body.text === 'string' ? body.text.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000) : '';
+    if (text.length < 3) throw new HttpError(400, 'Write a little more first');
+    const kind = FEEDBACK_KINDS.has(String(body.kind)) ? String(body.kind) : 'other';
+    const page = cleanText(body.page, 80);
+    const countKey = `fbn:${me.id}:${serverDay()}`;
+    const sent = Number((await kv.get(countKey)) ?? 0);
+    if (sent >= 10) throw new HttpError(429, 'Thanks! That’s plenty of feedback for today. Try again tomorrow.');
+    const stamp = String(1e13 - Date.now()).padStart(13, '0'); // newest first when listed
+    const item: Feedback = { kind, text, page, userId: me.id, username: me.username, at: Date.now() };
+    await Promise.all([put(`fb:${stamp}:${randomHex(3)}`, item, 365 * DAY), kv.put(countKey, String(sent + 1), { expirationTtl: 2 * DAY })]);
+    return json({ ok: true }, 201);
+  }
+  if (parts[0] === 'feedback' && parts.length === 1 && method === 'GET') {
+    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    if (!opts.adminToken || !safeEqual(given, opts.adminToken)) throw new HttpError(403, 'Not allowed');
+    const res = await kv.list({ prefix: 'fb:', limit: 200 });
+    const items = await Promise.all(res.keys.map(async (k) => ({ id: k.name, ...(await get<Feedback>(k.name)) })));
+    return json({ items: items.filter((i) => 'text' in i) });
+  }
+  if (parts[0] === 'feedback' && parts.length === 2 && method === 'DELETE') {
+    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    if (!opts.adminToken || !safeEqual(given, opts.adminToken)) throw new HttpError(403, 'Not allowed');
+    const id = decodeURIComponent(parts[1]);
+    if (!/^fb:\d{13}:[a-f0-9]{6}$/.test(id)) throw new HttpError(400, 'Bad id');
+    await kv.delete(id);
+    return json({ ok: true });
   }
 
   // ---------- global daily leaderboard (public) ----------
@@ -468,13 +566,21 @@ async function route(request: Request, kv: KVLike, pathname: string): Promise<Re
 
   // ---------- groups ----------
   if (parts[0] === 'groups') {
+    // the signed-in viewer, if any (group pages can be opened without signing in)
+    const viewerId = await auth().then((p) => p.id, () => null);
     const groupView = async (meta: GroupMeta) => {
       const members = await profiles(Object.keys(meta.members));
       const scores: Record<string, Record<string, Omit<Result, 'score'>>> = {};
-      const names: Record<string, { name: string; joinedAt: number }> = {};
+      const names: Record<string, { name: string; joinedAt: number; hidden?: boolean }> = {};
       for (const id of Object.keys(meta.members)) {
         const p = members.find((m) => m.id === id);
         names[id] = { name: p?.username ?? meta.members[id].name, joinedAt: meta.members[id].joinedAt };
+        // hidden players stay in the member list but their scores are only shown to themselves
+        if (p?.hidden && id !== viewerId) {
+          names[id].hidden = true;
+          scores[id] = {};
+          continue;
+        }
         // group leaderboards count daily puzzles only; practice rounds are just for fun
         scores[id] = p
           ? Object.fromEntries(Object.entries(p.results).filter(([, r]) => r.day !== undefined).map(([k, r]) => [k, { game: r.game, mode: r.mode, points: r.points, won: r.won, at: r.at }]))

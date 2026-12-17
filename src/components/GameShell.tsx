@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
+import { FeedbackButton } from './Feedback';
 import { GAMES, MODE_LABEL, puzzleList } from '../data';
 import { todaysDailyId } from '../lib/dailyId';
 import { DIFFICULTY_LABEL, useDifficulty, type Difficulty } from '../lib/difficulty';
@@ -420,6 +421,13 @@ export function GameShell(props: Props) {
           >
             <InfinityIcon size={18} /> Next round
           </button>
+        )}
+        {result && (
+          <div className="mt-3 text-center">
+            <FeedbackButton kind="puzzle" className="text-xs text-neutral-500 underline hover:text-ink dark:hover:text-white">
+              Something wrong with this puzzle? Tell us
+            </FeedbackButton>
+          </div>
         )}
         {result && !unlimited && (
           <button
