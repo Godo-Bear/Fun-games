@@ -13,6 +13,8 @@
 //   fail:<lowercase username>  -> failed-login counter (expires after 15 minutes)
 //   fb:<newest-first stamp>:<rand> -> Feedback (kept a year; read with the admin token)
 //   fbn:<userId>:<day>         -> feedback sent today (rate limit)
+//   adm:<token>                -> admin panel session (2 hours)
+//   pinfail:<ip> / pinfail:all -> wrong admin PIN counters (lock-out)
 //   dl:<day>:<userId>          -> empty value; metadata holds that player's daily-puzzle totals for the day
 //                                 (read back with a single list call for the global daily leaderboard)
 
@@ -60,6 +62,8 @@ interface Profile {
   createdAt: number;
   results: Record<string, Result>;
   groups: string[];
+  /** last time the app was opened while signed in (updated at most every 30 minutes) */
+  lastSeen?: number;
   /** true: scores kept off the public daily leaderboard, groups and friends' lists */
   hidden?: boolean;
 }
@@ -108,6 +112,7 @@ const DAILY_TTL = 8 * DAY;
 const serverDay = () => Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000);
 const boardCache = new Map<number, { at: number; data: unknown }>();
 let playersCache: { at: number; data: { id: string; username: string }[] } | null = null;
+let adminCache: { at: number; data: unknown } | null = null;
 
 /** Metadata on user:<name>, so the player list needs only one KV list call. */
 interface UserMeta {
@@ -149,6 +154,8 @@ function safeEqual(a: string, b: string) {
 export interface ApiOptions {
   /** ADMIN_TOKEN secret: lets the owner read feedback */
   adminToken?: string;
+  /** ADMIN_PIN secret: unlocks the admin panel in the Clubhouse */
+  adminPin?: string;
 }
 
 interface Feedback {
@@ -202,6 +209,15 @@ async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOp
     const token = randomHex(32);
     await put(`sess:${token}`, { userId }, SESSION_TTL);
     return token;
+  };
+  /** The owner: the ADMIN_TOKEN secret itself, or a session from unlocking the admin panel with the PIN. */
+  const isAdmin = async () => {
+    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    if (opts.adminToken && safeEqual(given, opts.adminToken)) return true;
+    return /^[a-f0-9]{64}$/.test(given) && !!(await kv.get(`adm:${given}`));
+  };
+  const requireAdmin = async () => {
+    if (!(await isAdmin())) throw new HttpError(403, 'Not allowed');
   };
   /** Saves a login record, keeping the player-list metadata in step. */
   const putUser = async (user: UserRecord, hidden: boolean) => {
@@ -323,6 +339,10 @@ async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOp
   // ---------- me ----------
   if (parts[0] === 'me' && parts.length === 1 && method === 'GET') {
     const me = await auth();
+    if (!me.lastSeen || Date.now() - me.lastSeen > 30 * 60_000) {
+      me.lastSeen = Date.now();
+      await put(`profile:${me.id}`, me);
+    }
     const f = await getFriends(me.id);
     const ids = (await get<string[]>(`chall:${me.id}`)) ?? [];
     const challenges = (await Promise.all(ids.map((id) => get<Challenge>(`challenge:${id}`)))).filter((c): c is Challenge => !!c);
@@ -367,6 +387,7 @@ async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOp
       added.push(puzzleId);
     }
     if (added.length) {
+      me.lastSeen = Date.now();
       await put(`profile:${me.id}`, me);
       // refresh this player's entry on the daily leaderboard for any day just played
       const days = new Set(added.map((id) => me.results[id].day).filter((d): d is number => d !== undefined));
@@ -429,6 +450,99 @@ async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOp
     return json({ players: playersCache.data });
   }
 
+  // ---------- admin panel (Clubhouse → Admin, unlocked with the ADMIN_PIN secret) ----------
+  if (parts[0] === 'admin' && parts[1] === 'unlock' && method === 'POST') {
+    if (!opts.adminPin) throw new HttpError(503, 'The admin PIN isn’t set up yet. Add a secret named ADMIN_PIN in Cloudflare.');
+    const ip = (request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 64);
+    const [mine, all] = await Promise.all([kv.get(`pinfail:${ip}`), kv.get('pinfail:all')]);
+    // 5 wrong tries locks this device out for 15 minutes; 30 wrong tries from anywhere locks everyone out for an hour
+    if (Number(mine ?? 0) >= 5) throw new HttpError(429, 'Too many wrong tries. Wait 15 minutes.');
+    if (Number(all ?? 0) >= 30) throw new HttpError(429, 'The vault is locked for now. Try again in an hour.');
+    const pin = typeof body.pin === 'string' ? body.pin : '';
+    if (!/^\d{4,12}$/.test(pin) || !safeEqual(pin, opts.adminPin.trim())) {
+      await Promise.all([
+        kv.put(`pinfail:${ip}`, String(Number(mine ?? 0) + 1), { expirationTtl: 900 }),
+        kv.put('pinfail:all', String(Number(all ?? 0) + 1), { expirationTtl: 3600 }),
+      ]);
+      throw new HttpError(401, `Wrong PIN. ${Math.max(0, 4 - Number(mine ?? 0))} tries left.`);
+    }
+    await kv.delete(`pinfail:${ip}`);
+    const token = randomHex(32);
+    await kv.put(`adm:${token}`, '1', { expirationTtl: 2 * 3600 });
+    return json({ token });
+  }
+  if (parts[0] === 'admin' && parts[1] === 'lock' && method === 'POST') {
+    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    if (/^[a-f0-9]{64}$/.test(given)) await kv.delete(`adm:${given}`);
+    return json({ ok: true });
+  }
+  if (parts[0] === 'admin' && parts[1] === 'overview' && method === 'GET') {
+    await requireAdmin();
+    if (adminCache && Date.now() - adminCache.at < 30_000) return json(adminCache.data);
+    const now = Date.now();
+    const today = serverDay();
+    const userKeys: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 3; page++) {
+      const res = await kv.list({ prefix: 'user:', cursor });
+      userKeys.push(...res.keys.map((k) => k.name));
+      if (res.list_complete || !res.cursor) break;
+      cursor = res.cursor;
+    }
+    const users = (await Promise.all(userKeys.slice(0, 400).map((k) => get<UserRecord>(k)))).filter((u): u is UserRecord => !!u);
+    const players = (
+      await Promise.all(
+        users.map(async (u) => {
+          const [p, f] = await Promise.all([get<Profile>(`profile:${u.id}`), get<Friends>(`friends:${u.id}`)]);
+          if (!p) return null;
+          const results = Object.values(p.results);
+          const lastPlayed = results.reduce((a, r) => Math.max(a, r.at), 0);
+          return {
+            id: p.id,
+            username: p.username,
+            joined: p.createdAt,
+            // signing up counts as being on
+            lastSeen: Math.max(p.lastSeen ?? 0, lastPlayed, p.createdAt) || null,
+            lastPlayed: lastPlayed || null,
+            points: results.reduce((a, r) => a + (r.day !== undefined ? r.points : 0), 0),
+            todayPoints: results.reduce((a, r) => a + (r.day === today ? r.points : 0), 0),
+            dailiesToday: results.filter((r) => r.day === today).length,
+            played: results.length,
+            solved: results.filter((r) => r.won).length,
+            friends: f?.friends.length ?? 0,
+            groups: p.groups.length,
+            hidden: !!p.hidden,
+          };
+        }),
+      )
+    ).filter((p): p is NonNullable<typeof p> => !!p);
+    const fb = await kv.list({ prefix: 'fb:', limit: 1000 });
+    const pool = await get<{ updated: number; items: { id: string }[] }>(POOL_KEY);
+    const within = (t: number | null, ms: number) => !!t && now - t < ms;
+    const data = {
+      at: now,
+      totals: {
+        players: players.length,
+        activeToday: players.filter((p) => within(p.lastSeen, 86_400_000)).length,
+        activeWeek: players.filter((p) => within(p.lastSeen, 7 * 86_400_000)).length,
+        newThisWeek: players.filter((p) => within(p.joined, 7 * 86_400_000)).length,
+        dailiesToday: players.reduce((a, p) => a + p.dailiesToday, 0),
+        hidden: players.filter((p) => p.hidden).length,
+        feedback: fb.keys.length,
+      },
+      ai: {
+        updated: pool?.updated || null,
+        total: pool?.items.length ?? 0,
+        // ai-<mode>-<game>-<day>-<n>: count today's and tomorrow's
+        today: pool?.items.filter((i) => i.id.split('-')[3] === String(today)).length ?? 0,
+        tomorrow: pool?.items.filter((i) => i.id.split('-')[3] === String(today + 1)).length ?? 0,
+      },
+      players: players.sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0)),
+    };
+    adminCache = { at: now, data };
+    return json(data);
+  }
+
   // ---------- feedback ----------
   if (parts[0] === 'feedback' && parts.length === 1 && method === 'POST') {
     const me = await auth();
@@ -445,15 +559,13 @@ async function route(request: Request, kv: KVLike, pathname: string, opts: ApiOp
     return json({ ok: true }, 201);
   }
   if (parts[0] === 'feedback' && parts.length === 1 && method === 'GET') {
-    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-    if (!opts.adminToken || !safeEqual(given, opts.adminToken)) throw new HttpError(403, 'Not allowed');
+    await requireAdmin();
     const res = await kv.list({ prefix: 'fb:', limit: 200 });
     const items = await Promise.all(res.keys.map(async (k) => ({ id: k.name, ...(await get<Feedback>(k.name)) })));
     return json({ items: items.filter((i) => 'text' in i) });
   }
   if (parts[0] === 'feedback' && parts.length === 2 && method === 'DELETE') {
-    const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-    if (!opts.adminToken || !safeEqual(given, opts.adminToken)) throw new HttpError(403, 'Not allowed');
+    await requireAdmin();
     const id = decodeURIComponent(parts[1]);
     if (!/^fb:\d{13}:[a-f0-9]{6}$/.test(id)) throw new HttpError(400, 'Bad id');
     await kv.delete(id);

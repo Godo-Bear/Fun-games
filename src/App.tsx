@@ -23,7 +23,7 @@ import { Clues } from './games/Clues';
 import { Claims } from './games/Claims';
 
 type Route = { screen: 'hub' } | { screen: 'inbox' } | { screen: 'play'; id: string } | { screen: 'club'; tab: ClubTab; code?: string };
-const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login'];
+const TABS: ClubTab[] = ['daily', 'groups', 'friends', 'challenges', 'profile', 'login', 'admin'];
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');

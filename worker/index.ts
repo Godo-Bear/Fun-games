@@ -18,6 +18,8 @@ interface Env {
   AI_PER_GAME?: string;
   /** Optional secret: lets POST /api/ai-puzzles/run make a batch straight away */
   ADMIN_TOKEN?: string;
+  /** unlocks the admin panel in the Clubhouse */
+  ADMIN_PIN?: string;
 }
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data, null, 2), { status, headers: { 'content-type': 'application/json' } });
@@ -73,7 +75,7 @@ export default {
           headers: { 'content-type': 'application/json' },
         });
       }
-      return handleApi(request, env.GROUPS, url.pathname, { adminToken: env.ADMIN_TOKEN });
+      return handleApi(request, env.GROUPS, url.pathname, { adminToken: env.ADMIN_TOKEN, adminPin: env.ADMIN_PIN });
     }
     return env.ASSETS.fetch(request);
   },

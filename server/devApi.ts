@@ -30,7 +30,7 @@ export function devApi(): Plugin {
           headers,
           body: req.method === 'POST' ? Buffer.concat(chunks).toString() : undefined,
         });
-        const response = await handleApi(request, kv, url.pathname, { adminToken: process.env.ADMIN_TOKEN });
+        const response = await handleApi(request, kv, url.pathname, { adminToken: process.env.ADMIN_TOKEN, adminPin: process.env.ADMIN_PIN });
         res.statusCode = response.status;
         response.headers.forEach((v, k) => res.setHeader(k, v));
         res.end(await response.text());

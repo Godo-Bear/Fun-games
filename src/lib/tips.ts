@@ -15,10 +15,10 @@ interface TipState {
 
 const KEY = 'tips';
 const DAY = 86_400_000;
-/** no tips on the first day, then at most one tip every 4 days, each tip at most 3 times */
-export const FIRST_TIP_AFTER = DAY;
-export const TIP_GAP = 4 * DAY;
-export const MAX_SHOWS = 3;
+/** no tips for the first 2 days, then at most one tip a week, each tip at most twice */
+export const FIRST_TIP_AFTER = 2 * DAY;
+export const TIP_GAP = 7 * DAY;
+export const MAX_SHOWS = 2;
 const ORDER: TipId[] = ['friends', 'feedback'];
 
 function load(now: number): TipState {

@@ -72,9 +72,19 @@ To use a KV namespace you created yourself, add `"id": "<namespace id>"` to the 
 
 General mode is for everyone, so it avoids patents and legal terms. Claim to Fame puzzles are stored in claim form (so one checker covers both modes), but General mode shows them in everyday wording: "made up of:" instead of "comprising:" and "where…" instead of "wherein…". The nightly AI is told to leave patents out of General puzzles, and any General puzzle that mentions patents, trade marks or IP is thrown away.
 
+## Admin panel
+
+Clubhouse → profile → **Admin** (or `#/admin`) opens a vault keypad. Enter the 6-digit PIN to see:
+- every player's name, daily points, when they were last on, today's dailies, solved/played, friends, groups and join date, with search and sorting (hidden players are marked)
+- totals: players, on today, on this week, new this week, dailies played today
+- the AI puzzle run (last run, puzzles for today and tomorrow)
+- all feedback, which you can delete
+
+**Set the PIN** as a Cloudflare secret named `ADMIN_PIN` (Worker → Settings → Variables and Secrets → Add → type *Secret*), then deploy. The PIN is never in the code (this repository is public), and the server checks it. Five wrong tries locks that device out for 15 minutes, and 30 wrong tries from anywhere locks the vault for an hour. An unlock lasts 2 hours or until the tab is closed.
+
 ## Tips
 
-Signed-in players occasionally see a small card on the home page: one saying they can add friends, and one saying they can send feedback. Tips start after the first day, appear at most once every 4 days, take turns, show each one at most 3 times, and stop for good once the player uses the feature or taps "Don't show this again". The timings are in `src/lib/tips.ts`.
+Signed-in players occasionally see a small card on the home page: one saying they can add friends, and one saying they can send feedback. Tips start after 2 days, appear at most once a week, take turns, show each one at most twice, and stop for good once the player uses the feature or taps "Don't show this again". The timings are in `src/lib/tips.ts`.
 
 ## Leaderboard privacy
 

@@ -10,6 +10,7 @@ import {
   Crown,
   Globe2,
   KeyRound,
+  LockKeyhole,
   LogOut,
   Moon,
   Plus,
@@ -59,10 +60,11 @@ import {
 import { copyText } from './GameShell';
 import { Modal } from './Modal';
 import { FeedbackButton } from './Feedback';
+import { AdminPanel } from './Admin';
 import { useToast } from './Toast';
 import { DailyLeaderboard } from './DailyBoard';
 
-export type ClubTab = 'daily' | 'groups' | 'friends' | 'challenges' | 'profile' | 'login';
+export type ClubTab = 'daily' | 'groups' | 'friends' | 'challenges' | 'profile' | 'login' | 'admin';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const input = 'w-full rounded-full border border-ink bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-[#b4a7d6] dark:border-neutral-500 dark:bg-night-2';
@@ -898,6 +900,9 @@ function ProfileTab({ me }: { me: Me }) {
 
       <section className="flex flex-wrap gap-3 border-t border-rule pt-6 dark:border-rule-dark">
         <FeedbackButton className={secondary} />
+        <a href="#/admin" className={secondary}>
+          <LockKeyhole size={16} /> Admin
+        </a>
         <button className={secondary} onClick={() => setPwOpen(true)}>
           <KeyRound size={16} /> Change password
         </button>
@@ -965,7 +970,8 @@ export function Clubhouse({ tab, code }: { tab: ClubTab; code?: string }) {
   ];
 
   let body: ReactNode;
-  if (tab === 'daily') body = <DailyLeaderboard />;
+  if (tab === 'admin') body = <AdminPanel />;
+  else if (tab === 'daily') body = <DailyLeaderboard />;
   else if (!auth) {
     body = (
       <AuthForm
