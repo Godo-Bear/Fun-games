@@ -26,7 +26,7 @@ const good: Record<string, any> = {
     groups: [
       { level: 2, category: 'Things with keys', words: ['PIANO', 'MAP', 'KEYBOARD', 'LOCK'] },
       { level: 0, category: 'Fruit', words: ['APPLE', 'PEAR', 'PLUM', 'FIG'] },
-      { level: 1, category: 'Beach gear', words: ['TOWEL', 'THONGS', 'BOOGIE BOARD', 'ESKY'] },
+      { level: 1, category: 'Beach gear', words: ['TOWEL', 'THONGS', 'INFLATABLE LILO', 'ESKY'] },
       { level: 3, category: '___ BALL', words: ['FOOT', 'NET', 'BASKET', 'EYE'] },
     ],
   },
@@ -88,6 +88,7 @@ if (r1.failed.length !== 1) fail('expected one failed job');
 if (pool.items.some((i) => i.puzzle.id !== i.id || !/^ai-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-\d+-\d+$/.test(i.id))) fail('bad ids');
 const conn = pool.items.find((i) => i.game === 'connections')!.puzzle as any;
 if (conn.groups.map((g: any) => g.level).join() !== '0,1,2,3') fail('groups not sorted by level');
+if (!conn.groups.some((g: any) => g.words.includes('INFLATABLE LILO'))) fail('a 15-character term (like PATENT ATTORNEY) should be allowed');
 
 // a second run the same night must not add repeats
 const r2 = await runNightly(kv, fake, { now: Date.UTC(2026, 11, 16, 5) });

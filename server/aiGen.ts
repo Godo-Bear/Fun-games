@@ -100,7 +100,7 @@ function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): strin
         base +
         'Game: sixteen words that split into four hidden groups of four.\n' +
         'Each puzzle has exactly four groups. Levels 0 (easiest), 1, 2, 3 (trickiest, wordplay such as "___ BALL" or hidden words is welcome). ' +
-        'Words are UPPERCASE, 1 to 14 characters, and all sixteen are different. Make a few words look like they could fit another group.\n' +
+        'Words are UPPERCASE, 1 to 20 characters (short is better, but a well-known term like "PATENT ATTORNEY" is fine), and all sixteen are different. Make a few words look like they could fit another group.\n' +
         'JSON: {"puzzles":[{"groups":[{"level":0,"category":"…","words":["…","…","…","…"]},{"level":1,…},{"level":2,…},{"level":3,…}]}]}'
       );
     case 'inventors':
@@ -154,7 +154,8 @@ function checkConnections(p: any): Omit<ConnectionsPuzzle, 'id'> | null {
   const words = groups.flatMap((g: any) => g.words);
   if (groups.some((g: any) => !g.category || g.words.length !== 4)) return null;
   if (words.length !== 16 || new Set(words).size !== 16) return null;
-  if (words.some((w: string) => !/^[A-Z0-9][A-Z0-9 '&.-]{0,13}$/.test(w))) return null;
+  // up to 21 characters, like the bundled MedTech puzzles (MANNER OF MANUFACTURE); one long term used to sink the whole puzzle
+  if (words.some((w: string) => !/^[A-Z0-9][A-Z0-9 '&.-]{0,20}$/.test(w))) return null;
   return { groups };
 }
 
