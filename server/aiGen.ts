@@ -45,6 +45,8 @@ export interface AiItem {
 export interface AiPool {
   updated: number;
   items: AiItem[];
+  /** What the last nightly run did for each mode/game, so a gap (no puzzles for a game) can be explained */
+  lastRun?: { at: number; day: number; jobs: Record<string, string> };
 }
 
 /** Sends one prompt to a model and returns its text reply. */
@@ -140,22 +142,31 @@ function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): strin
 
 const isStr = (x: unknown, max = 400): x is string => typeof x === 'string' && x.trim().length > 0 && x.length <= max;
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** Why the last check turned a puzzle down (kept short; saved in the run report) */
+let lastWhy = '';
+const no = (why: string): null => {
+  lastWhy = why;
+  return null;
+};
 
 function checkConnections(p: any): Omit<ConnectionsPuzzle, 'id'> | null {
-  if (!Array.isArray(p?.groups) || p.groups.length !== 4) return null;
+  if (!Array.isArray(p?.groups) || p.groups.length !== 4) return no(`${Array.isArray(p?.groups) ? p.groups.length : 'no'} groups`);
   const groups = p.groups
     .map((g: any) => ({
-      level: g?.level,
-      category: isStr(g?.category, 60) ? tidy(g.category) : '',
-      words: Array.isArray(g?.words) ? g.words.map((w: unknown) => (typeof w === 'string' ? tidy(w).toUpperCase() : '')) : [],
+      level: Number(g?.level),
+      category: isStr(g?.category, 80) ? tidy(g.category) : '',
+      // straighten curly quotes and dashes, which models like to use
+      words: Array.isArray(g?.words) ? g.words.map((w: unknown) => (typeof w === 'string' ? tidy(w).toUpperCase().replace(/[‘’]/g, "'").replace(/[–—]/g, '-') : '')) : [],
     }))
     .sort((a: any, b: any) => a.level - b.level);
-  if (groups.map((g: any) => g.level).join() !== '0,1,2,3') return null;
+  if (groups.map((g: any) => g.level).join() !== '0,1,2,3') return no(`levels ${groups.map((g: any) => g.level).join()}`);
   const words = groups.flatMap((g: any) => g.words);
-  if (groups.some((g: any) => !g.category || g.words.length !== 4)) return null;
-  if (words.length !== 16 || new Set(words).size !== 16) return null;
+  if (groups.some((g: any) => !g.category)) return no('missing or long category');
+  if (groups.some((g: any) => g.words.length !== 4)) return no(`group sizes ${groups.map((g: any) => g.words.length).join()}`);
+  if (new Set(words).size !== 16) return no('repeated word');
   // up to 21 characters, like the bundled MedTech puzzles (MANNER OF MANUFACTURE); one long term used to sink the whole puzzle
-  if (words.some((w: string) => !/^[A-Z0-9][A-Z0-9 '&.-]{0,20}$/.test(w))) return null;
+  const bad = words.find((w: string) => !/^[A-Z0-9][A-Z0-9 '&.-]{0,20}$/.test(w));
+  if (bad !== undefined) return no(`word "${bad.slice(0, 30)}"`);
   return { groups };
 }
 
@@ -179,15 +190,15 @@ function checkInventors(p: any): Omit<InventorsPuzzle, 'id'> | null {
 }
 
 function checkClue(p: any): Omit<CluePuzzle, 'id'> | null {
-  if (!isStr(p?.answer, 50) || !Array.isArray(p?.clues) || p.clues.length !== 5 || !isStr(p?.fact, 260)) return null;
+  if (!isStr(p?.answer, 50) || !Array.isArray(p?.clues) || p.clues.length !== 5 || !isStr(p?.fact, 260)) return no('missing or long answer/clues/fact');
   const clues = p.clues.map((c: unknown) => (isStr(c, 200) ? tidy(c) : ''));
-  if (clues.some((c: string) => !c)) return null;
+  if (clues.some((c: string) => !c)) return no('empty or long clue');
   const answer = tidy(p.answer);
   const key = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
   const answerWords = answer.split(/\s+/).map(key).filter((w) => w.length > 2 && !['the', 'and', 'for', 'with'].includes(w));
   for (const c of clues.slice(0, 4)) {
     const words = c.split(/\s+/).map(key);
-    if (answerWords.some((a) => words.some((w: string) => w === a || w.startsWith(a)))) return null;
+    if (answerWords.some((a) => words.some((w: string) => w === a || w.startsWith(a)))) return no('a clue gives away the answer');
   }
   return { answer: answer[0].toUpperCase() + answer.slice(1), clues: clues as CluePuzzle['clues'], fact: tidy(p.fact) };
 }
@@ -197,15 +208,15 @@ const introduced = (part: string) => [...part.matchAll(/\b(?:a|an)\s+((?:[\w-]+\
 const referred = (part: string) => [...part.matchAll(/\bthe\s+([\w-]+)/gi)].map((m) => stemOf(m[1]));
 
 export function checkClaim(p: any): Omit<ClaimPuzzle, 'id'> | null {
-  if (!isStr(p?.title, 50) || !isStr(p?.fact, 260) || !Array.isArray(p?.parts)) return null;
+  if (!isStr(p?.title, 50) || !isStr(p?.fact, 260) || !Array.isArray(p?.parts)) return no('missing or long title/fact/parts');
   const parts: string[] = p.parts.map((x: unknown) => (isStr(x, 160) ? tidy(x) : ''));
-  if (parts.length < 5 || parts.length > 7 || parts.some((x) => !x)) return null;
-  if (!/^(A|An) /.test(parts[0]) || parts[1] !== 'comprising:') return null;
-  if (!parts.at(-1)!.endsWith('.') || parts.slice(2, -1).some((x) => !x.endsWith(';'))) return null;
-  if (new Set(parts).size !== parts.length) return null;
+  if (parts.length < 5 || parts.length > 7 || parts.some((x) => !x)) return no(`${parts.length} parts`);
+  if (!/^(A|An) /.test(parts[0]) || parts[1] !== 'comprising:') return no('bad start');
+  if (!parts.at(-1)!.endsWith('.') || parts.slice(2, -1).some((x) => !x.endsWith(';'))) return no('bad ; or .');
+  if (new Set(parts).size !== parts.length) return no('repeated part');
   for (let i = 3; i < parts.length; i++) {
     const prev = new Set(introduced(parts[i - 1]));
-    if (!referred(parts[i]).some((w) => prev.has(w))) return null;
+    if (!referred(parts[i]).some((w) => prev.has(w))) return no(`part ${i + 1} does not follow on`);
   }
   return { title: tidy(p.title), parts, fact: tidy(p.fact) };
 }
@@ -315,6 +326,7 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
   const day = targetDay(now);
   const pool: AiPool = JSON.parse((await kv.get(POOL_KEY)) ?? '{"updated":0,"items":[]}');
   const report: RunReport = { day, added: 0, rejected: 0, failed: [] };
+  const jobNotes: Record<string, string> = {};
   const jobs = MODES.flatMap((mode) => AI_GAMES.map((game) => ({ mode, game })));
   // three requests at a time, to stay inside free-tier per-minute limits; each job only touches its own game and mode
   await inBatches(
@@ -326,22 +338,33 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
         const reply = await llm(SYSTEM, prompt(game, mode, perGame, [...seen]));
         const prefix = `ai-${mode}-${game}-${day}-`;
         let n = pool.items.filter((i) => i.id.startsWith(prefix)).length;
-        for (const raw of parseReply(reply)) {
+        const raws = parseReply(reply);
+        let added = 0;
+        const why: string[] = [];
+        for (const raw of raws) {
+          lastWhy = 'failed checks';
           const checked = CHECK[game](raw);
           // General mode is for everyone: no patent or legal talk
           const ok = checked && mode === 'general' && IP_WORDS.test(JSON.stringify(checked)) ? null : checked;
           const key = ok && keyOf(game, ok).toLowerCase();
           if (!ok || !key || seen.has(key)) {
             report.rejected++;
+            why.push(!checked ? lastWhy : !ok ? 'patent talk in general mode' : 'repeat');
             continue;
           }
           seen.add(key);
           const id = `${prefix}${n++}`;
           pool.items.push({ mode, game, id, puzzle: { ...ok, id } as AiPuzzleData });
           report.added++;
+          added++;
         }
+        jobNotes[`${mode}/${game}`] = raws.length
+          ? `${added} added` + (why.length ? `; turned down: ${why.join(', ')}` : '')
+          : `no puzzles in the reply: ${JSON.stringify(reply.slice(0, 120))}`;
       } catch (e) {
-        report.failed.push(`${mode}/${game}: ${e instanceof Error ? e.message : String(e)}`);
+        const msg = e instanceof Error ? e.message : String(e);
+        report.failed.push(`${mode}/${game}: ${msg}`);
+        jobNotes[`${mode}/${game}`] = `failed: ${msg.slice(0, 160)}`;
       }
     },
   );
@@ -349,7 +372,9 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
   const kept: AiItem[] = [];
   for (const mode of MODES)
     for (const game of AI_GAMES) kept.push(...pool.items.filter((i) => i.mode === mode && i.game === game).slice(-KEEP));
-  if (report.added) await kv.put(POOL_KEY, JSON.stringify({ updated: now, items: kept } satisfies AiPool));
+  // saved even when nothing was added, so the report explains why
+  const lastRun = { at: now, day, jobs: jobNotes };
+  await kv.put(POOL_KEY, JSON.stringify(report.added ? ({ updated: now, items: kept, lastRun } satisfies AiPool) : { ...pool, lastRun }));
   return report;
 }
 

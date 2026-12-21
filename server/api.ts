@@ -828,7 +828,7 @@ async function route(
       )
     ).filter((p): p is NonNullable<typeof p> => !!p);
     const fb = await kv.list({ prefix: "fb:", limit: 1000 });
-    const pool = await get<{ updated: number; items: { id: string }[] }>(
+    const pool = await get<{ updated: number; items: { id: string }[]; lastRun?: { jobs: Record<string, string> } }>(
       POOL_KEY,
     );
     const within = (t: number | null, ms: number) => !!t && now - t < ms;
@@ -856,6 +856,10 @@ async function route(
         tomorrow:
           pool?.items.filter((i) => i.id.split("-")[3] === String(today + 1))
             .length ?? 0,
+        // games the last run added nothing for, and why
+        gaps: Object.entries(pool?.lastRun?.jobs ?? {})
+          .filter(([, note]) => !/^[1-9]/.test(note))
+          .map(([job, note]) => `${job}: ${note}`),
       },
       players: players.sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0)),
     };

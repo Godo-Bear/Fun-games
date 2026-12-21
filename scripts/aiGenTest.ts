@@ -79,6 +79,7 @@ const fail = (m: string) => {
 const r1 = await runNightly(kv, fake, { now: Date.UTC(2026, 11, 16) });
 console.log('night 1:', r1);
 const pool: AiPool = JSON.parse(store.get(POOL_KEY)!);
+if (!/^failed: /.test(pool.lastRun?.jobs['general/claims'] ?? '') || !/^1 added/.test(pool.lastRun?.jobs['medtech/wordle'] ?? '')) fail('run report not saved: ' + JSON.stringify(pool.lastRun));
 if (r1.day !== 349) fail(`a run at 11 am Sydney on 16 Dec should make 16 Dec's (day 349) puzzles, got ${r1.day}`);
 if (targetDay(Date.UTC(2026, 11, 16, 12, 7)) !== 350) fail('the 11 pm summer run should make tomorrow’s puzzles');
 if (targetDay(Date.UTC(2026, 5, 16, 12, 7)) !== 167) fail('the 10 pm winter run should make tomorrow’s puzzles');

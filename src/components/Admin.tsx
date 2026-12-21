@@ -24,7 +24,7 @@ interface AdminPlayer {
 interface Overview {
   at: number;
   totals: { players: number; activeToday: number; activeWeek: number; newThisWeek: number; dailiesToday: number; hidden: number; feedback: number };
-  ai: { updated: number | null; total: number; today: number; tomorrow: number };
+  ai: { updated: number | null; total: number; today: number; tomorrow: number; gaps?: string[] };
   players: AdminPlayer[];
 }
 
@@ -216,6 +216,18 @@ function Dashboard({ token, onLock }: { token: string; onLock: () => void }) {
             <span>Tomorrow: {data.ai.tomorrow}</span>
             <span className="text-neutral-500">{data.ai.total} stored</span>
             {data.ai.tomorrow === 0 && <span className="text-neutral-500">Tomorrow’s are made at about 11 pm Sydney time.</span>}
+            {!!data.ai.gaps?.length && (
+              <details className="w-full text-xs">
+                <summary className="cursor-pointer text-neutral-600 dark:text-neutral-400">
+                  Last run made none for {data.ai.gaps.length} game{data.ai.gaps.length === 1 ? '' : 's'} (those use the built-in puzzles)
+                </summary>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 break-words text-neutral-600 dark:text-neutral-400">
+                  {data.ai.gaps.map((g) => (
+                    <li key={g}>{g}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
 
           <div className="inline-flex rounded-full border border-rule p-0.5 text-sm font-semibold dark:border-rule-dark">
