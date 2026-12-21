@@ -195,6 +195,16 @@ export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle;
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
+      onGiveUp={
+        saved.status === 'playing'
+          ? () => {
+              setSaved({ ...saved, status: 'lost' });
+              setCurrent('');
+              finish(false, MAX_GUESSES);
+              window.setTimeout(() => setStatsOpen(true), 300);
+            }
+          : undefined
+      }
       resultTitle={saved.status === 'won' ? PRAISE[saved.guesses.length - 1] + '!' : 'So close!'}
       resultText={
         <>

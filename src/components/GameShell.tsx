@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Flag, Infinity as InfinityIcon, Globe2, Swords, Users, CalendarDays, Check, ChevronRight, CircleHelp, Library, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import type { GameId, Mode } from '../data/types';
 import { FeedbackButton } from './Feedback';
 import { GAMES, MODE_LABEL, puzzleList } from '../data';
@@ -30,6 +30,8 @@ interface Props {
   statsOpen: boolean;
   setStatsOpen: (open: boolean) => void;
   headerExtra?: ReactNode;
+  /** Shown while the puzzle is still being played: ends it, shows the answer and counts as a loss */
+  onGiveUp?: () => void;
   children: ReactNode;
 }
 
@@ -208,12 +210,13 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
 }
 
 export function GameShell(props: Props) {
-  const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, children } = props;
+  const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, onGiveUp, children } = props;
   const { goHub, dark, toggleDark, setMode, playDaily, play, go } = useApp();
   const { me } = useSocial();
   const toast = useToast();
   const [helpOpen, setHelpOpen] = useState(() => !readJSON<boolean>(`seenHelp:${game}`, false));
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [giveUpOpen, setGiveUpOpen] = useState(false);
   const unlimited = !isDaily && isUnlimited(puzzleId);
   // the level this board is played on (fixed when it was started; a fresh board uses the current choice)
   const [chosen] = useDifficulty();
@@ -246,7 +249,7 @@ export function GameShell(props: Props) {
   const challenge = me?.challenges.find((c) => c.puzzleId === puzzleId && c.status !== 'declined');
   const cs = challenge && me ? challengeState(challenge, me.user.id) : null;
 
-  const iconBtn = 'rounded-full p-2 text-ink hover:bg-neutral-200/70 dark:text-neutral-100 dark:hover:bg-neutral-800';
+  const iconBtn = 'rounded-full p-1.5 sm:p-2 text-ink hover:bg-neutral-200/70 dark:text-neutral-100 dark:hover:bg-neutral-800';
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -273,6 +276,11 @@ export function GameShell(props: Props) {
             </button>
           </div>
           {headerExtra}
+          {onGiveUp && (
+            <button onClick={() => setGiveUpOpen(true)} className={iconBtn} aria-label="Give up" title="Give up">
+              <Flag size={22} />
+            </button>
+          )}
           <button onClick={() => setHelpOpen(true)} className={iconBtn} aria-label="How to play">
             <CircleHelp size={22} />
           </button>
@@ -344,6 +352,26 @@ export function GameShell(props: Props) {
       )}
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-2 pb-4 sm:px-4">{children}</main>
+
+      <Modal open={giveUpOpen && !!onGiveUp} onClose={() => setGiveUpOpen(false)} title="Give up?">
+        <p className="text-[15px] leading-relaxed">
+          You’ll see the answer, and this puzzle counts as a loss (0 points{isDaily ? ', and it ends your streak for this game' : ''}).
+        </p>
+        <div className="mt-6 flex gap-3">
+          <button onClick={() => setGiveUpOpen(false)} className="flex-1 rounded-full border border-ink py-3 font-bold dark:border-neutral-300">
+            Keep trying
+          </button>
+          <button
+            onClick={() => {
+              setGiveUpOpen(false);
+              onGiveUp?.();
+            }}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-ink py-3 font-bold text-white dark:bg-white dark:text-ink"
+          >
+            <Flag size={18} /> Give up
+          </button>
+        </div>
+      </Modal>
 
       <Modal open={helpOpen} onClose={closeHelp} title="How to play" wide>
         <div className="space-y-3 text-[15px] leading-relaxed">{howTo}</div>

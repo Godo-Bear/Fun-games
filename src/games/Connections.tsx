@@ -153,6 +153,15 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
+      onGiveUp={
+        playing
+          ? () => {
+              setSelected([]);
+              setSaved({ ...saved, status: 'lost', solved: [...saved.solved, ...[0, 1, 2, 3].filter((g) => !saved.solved.includes(g))], order: [] });
+              end(false, saved.mistakes);
+            }
+          : undefined
+      }
       resultTitle={saved.status === 'won' ? ['Perfect!', 'Great!', 'Solid!', 'Phew!'][saved.mistakes] : 'Next time!'}
       resultText={
         <div className="flex flex-col items-center gap-1">

@@ -86,6 +86,10 @@ Clubhouse → profile → **Admin** (or `#/admin`) opens a vault keypad. Enter t
 
 Signed-in players occasionally see a small card on the home page: one saying they can add friends, and one saying they can send feedback. Tips start after 2 days, appear at most once a week, take turns, show each one at most twice, and stop for good once the player uses the feature or taps "Don't show this again". The timings are in `src/lib/tips.ts`.
 
+## Giving up
+
+Stuck? Tap the 🏳️ flag at the top of any puzzle. After a quick “Give up?” check you see the answer, and the puzzle counts as a loss (0 points, and a daily ends that game’s streak).
+
 ## Streaks, ranks, races and group chat
 
 - **Daily streak 🔥:** the home page counts days in a row with at least one daily played, with badges at 3, 7, 30 and 100 days. Every 7 days in a row earns a **streak freeze** 🧊 (up to 2), which saves the streak if you miss a day.

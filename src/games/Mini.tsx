@@ -19,6 +19,8 @@ interface Saved {
   seconds: number;
   status: 'playing' | 'solved';
   helped: boolean;
+  /** gave up: the answers are filled in, and it counts as a loss */
+  gaveUp?: boolean;
   difficulty?: Difficulty;
 }
 
@@ -233,7 +235,9 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
   };
 
   const name = GAMES.mini.name[mode];
-  const share = solved
+  const share = solved && saved.gaveUp
+    ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\nGave up after ${formatTime(saved.seconds)} 🏳️`
+    : solved
     ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} ${MODE_LABEL[mode].long}\nSolved in ${formatTime(saved.seconds)}${saved.helped ? ' (with a little help)' : ''} ⏱️`
     : null;
 
@@ -278,12 +282,28 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
-      resultTitle="Congratulations!"
+      onGiveUp={
+        solved
+          ? undefined
+          : () => {
+              setMenu(null);
+              setSaved({ ...saved, letters: solution.map((c) => (c === '#' ? '' : c)), status: 'solved', helped: true, gaveUp: true });
+              recordResult(mode, 'mini', puzzle.id, { won: false, score: saved.seconds, helped: true, difficulty }, isDaily);
+              window.setTimeout(() => setStatsOpen(true), 1200);
+            }
+      }
+      resultTitle={saved.gaveUp ? 'Next time!' : 'Congratulations!'}
       resultText={
+        saved.gaveUp ? (
+          <p className="text-center">
+            Here are the answers to <em>{puzzle.title}</em>.
+          </p>
+        ) : (
         <p className="text-center">
           You solved <em>{puzzle.title}</em> in <strong>{formatTime(saved.seconds)}</strong>
           {saved.helped ? ' (with a little help)' : ''}.
         </p>
+        )
       }
       howTo={
         <>

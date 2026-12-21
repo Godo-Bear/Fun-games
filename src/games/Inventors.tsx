@@ -93,6 +93,17 @@ export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsP
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
+      onGiveUp={
+        playing
+          ? () => {
+              setPickInvention(null);
+              setPickInventor(null);
+              setSaved({ ...saved, status: 'lost' });
+              recordResult(mode, 'inventors', puzzle.id, { won: false, score: saved.mistakes, difficulty }, isDaily);
+              window.setTimeout(() => setStatsOpen(true), 1500);
+            }
+          : undefined
+      }
       resultTitle={saved.status === 'won' ? (saved.mistakes === 0 ? 'Flawless!' : 'All matched!') : 'Next time!'}
       resultText={
         <ul className="space-y-1 text-sm">

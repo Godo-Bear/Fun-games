@@ -178,6 +178,15 @@ export function Claims({
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
+      onGiveUp={
+        playing
+          ? () => {
+              setSaved({ slots: puzzle.parts.map((_, i) => i), locked: Array(n).fill(true), checks: saved.checks, status: "lost", difficulty });
+              recordResult(mode, "claims", puzzle.id, { won: false, score: MAX_CHECKS, difficulty }, isDaily);
+              window.setTimeout(() => setStatsOpen(true), 1400);
+            }
+          : undefined
+      }
       resultTitle={
         general
           ? saved.status === "won"

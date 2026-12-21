@@ -29,6 +29,8 @@ interface Saved {
   bonus: string[]; // non-theme words found
   hintsUsed: number;
   hint: number | null;
+  /** gave up: every word is shown, and it counts as a loss */
+  gaveUp?: boolean;
   difficulty?: Difficulty;
 }
 
@@ -54,6 +56,7 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
   const [message, setMessage] = useState<{ text: string; tone: 'theme' | 'span' | 'info' } | null>(null);
   const [recent, setRecent] = useState<number | null>(null);
   const [shake, setShake] = useState(false);
+  // finished (solved or given up)
   const won = saved.found.length === words.length;
   const [statsOpen, setStatsOpen] = useState(won);
   const toast = useToast();
@@ -210,7 +213,7 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
   };
 
   const name = GAMES.strands.name[mode];
-  const share = won
+  const share = won && !saved.gaveUp
     ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} “${puzzle.clue}”\n` +
       saved.log
         .map((l) => (l === 'span' ? '🟡' : l === 'hint' ? '💡' : '🔵'))
@@ -220,7 +223,9 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
           return rows;
         }, [])
         .join('\n')
-    : null;
+    : won
+      ? `${name} ${index < 0 ? 'Unlimited' : `No. ${index + 1}`}\n${MODE_LABEL[mode].emoji} “${puzzle.clue}”\nFound ${saved.log.filter((l) => l !== 'hint').length} of ${words.length}, then gave up 🏳️`
+      : null;
 
   const selWord = selection.map((c) => letters[c]).join('');
   const themeFound = saved.found.filter((i) => i !== 0).length;
@@ -235,7 +240,17 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
-      resultTitle={saved.hintsUsed === 0 ? 'Perfect!' : 'Nicely done!'}
+      onGiveUp={
+        won
+          ? undefined
+          : () => {
+              updateSelection([]);
+              setSaved({ ...saved, found: [...saved.found, ...words.map((_, i) => i).filter((i) => !saved.found.includes(i))], hint: null, gaveUp: true });
+              recordResult(mode, 'strands', puzzle.id, { won: false, score: saved.hintsUsed, difficulty }, isDaily);
+              window.setTimeout(() => setStatsOpen(true), 1500);
+            }
+      }
+      resultTitle={saved.gaveUp ? 'Next time!' : saved.hintsUsed === 0 ? 'Perfect!' : 'Nicely done!'}
       resultText={
         <div className="text-center">
           <p className="mb-2">
@@ -277,7 +292,13 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
           {/* on phones the count and hint share a row to leave room for the board */}
           <div className="mt-2 flex items-center justify-between gap-3 md:mt-4 md:flex-col md:justify-center md:gap-4">
           <p className="text-center text-[15px]">
-            <strong>{themeFound + (saved.found.includes(0) ? 1 : 0)}</strong> of <strong>{words.length}</strong> theme words found.
+            {saved.gaveUp ? (
+              <>Gave up: here are all <strong>{words.length}</strong> theme words.</>
+            ) : (
+              <>
+                <strong>{themeFound + (saved.found.includes(0) ? 1 : 0)}</strong> of <strong>{words.length}</strong> theme words found.
+              </>
+            )}
           </p>
           <div className="flex justify-center">
             <button

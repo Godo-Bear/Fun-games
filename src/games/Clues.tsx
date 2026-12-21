@@ -92,6 +92,16 @@ export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mo
       share={share}
       statsOpen={statsOpen}
       setStatsOpen={setStatsOpen}
+      onGiveUp={
+        playing
+          ? () => {
+              setText('');
+              setSaved({ guesses: saved.guesses, status: 'lost', difficulty });
+              recordResult(mode, 'clues', puzzle.id, { won: false, score: maxGuesses + 1, difficulty }, isDaily);
+              window.setTimeout(() => setStatsOpen(true), 1200);
+            }
+          : undefined
+      }
       resultTitle={saved.status === 'won' ? `Solved on clue ${saved.guesses.length}!` : 'Stumped!'}
       resultText={
         <>
