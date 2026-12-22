@@ -4,12 +4,12 @@ import { GameIcon } from './GameIcon';
 import { FeedbackButton } from './Feedback';
 import { Tips } from './Tips';
 import { SocialBanner, SocialNav } from './SocialBanner';
-import { newUnlimitedId } from '../lib/unlimited';
+import { nextPracticeId } from '../lib/unlimited';
 import type { GameId, Mode } from '../data/types';
 import { ModeToggle } from './ModeToggle';
 import { DifficultyPicker } from './DifficultyPicker';
 import { StreakCard } from './StreakCard';
-import { GAMES, GAME_ORDER, MODE_LABEL, puzzleList } from '../data';
+import { GAMES, GAME_ORDER, MODE_LABEL } from '../data';
 import { todaysDailies } from '../lib/dailyId';
 import { DIFFICULTIES, DIFFICULTY_LABEL } from '../lib/difficulty';
 import { useApp } from '../lib/app';
@@ -70,9 +70,7 @@ export function Hub() {
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAME_ORDER.map((game) => {
             const meta = GAMES[game];
-            const list = puzzleList(mode, game) as { id: string }[];
             const dailies = todaysDailies(mode, game);
-            const daily = dailies.hard;
             const stats = getStats(mode, game);
             const doneToday = DIFFICULTIES.filter((d) => stats.results[dailies[d]]).length;
             const playedCount = stats.played + getStats(mode, game, true).played;
@@ -120,7 +118,7 @@ export function Hub() {
                     })}
                   </div>
                   <button
-                    onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? newUnlimitedId(mode, game))}
+                    onClick={() => play(nextPracticeId(mode, game, Object.values(dailies)))}
                     className="mt-2 flex items-center justify-center gap-1.5 rounded-full border border-ink py-2 text-sm font-bold whitespace-nowrap hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
                     title="Another puzzle: unplayed archive puzzles first, then endless new rounds"
                   >

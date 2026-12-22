@@ -99,6 +99,26 @@ const ids = JSON.parse(store.get(POOL_KEY)!).items.map((i: any) => i.id);
 if (new Set(ids).size !== ids.length) fail('duplicate ids');
 
 if (parseReply('no json here').length !== 0) fail('parseReply should give [] for junk');
+// one puzzle per level: each goes in its level's daily slot (hard 0, medium 1, easy 2)
+{
+  const s2 = new Map<string, string>();
+  const kv2: KVLike = { get: async (k) => s2.get(k) ?? null, put: async (k, v) => void s2.set(k, v), delete: async (k) => void s2.delete(k), list: async () => ({ keys: [], list_complete: true }) } as KVLike;
+  let askedLevels = false;
+  const leveled: Llm = async (_system, user) => {
+    if (!/six goes/.test(user)) throw new Error('only wordle here');
+    askedLevels = /one puzzle for each level/.test(user) && /"level" field/.test(user) && /"easy": a very common everyday word/.test(user);
+    return JSON.stringify({ puzzles: [{ answer: 'HOUSE', level: 'easy' }, { answer: 'KNACK', level: 'hard' }, { answer: 'PLANT', level: 'medium' }, { answer: 'BRAIN', level: 'easy' }] });
+  };
+  await runNightly(kv2, leveled, { now: Date.UTC(2026, 11, 16, 5) });
+  const items = (JSON.parse(s2.get(POOL_KEY)!) as AiPool).items.filter((i) => i.game === 'wordle' && i.mode === 'medtech');
+  const at = (n: number) => items.find((i) => i.id.endsWith(`-${n}`));
+  if (!askedLevels) fail('prompt should ask for one puzzle per level with a level field');
+  if ((at(0)?.puzzle as any)?.answer !== 'KNACK' || (at(1)?.puzzle as any)?.answer !== 'PLANT' || (at(2)?.puzzle as any)?.answer !== 'HOUSE' || at(2)?.level !== 'easy')
+    fail('levels should fill slots hard 0, medium 1, easy 2: ' + items.map((i) => `${i.id}=${(i.puzzle as any).answer}/${i.level}`).join(' '));
+  if ((at(3)?.puzzle as any)?.answer !== 'BRAIN') fail('a spare puzzle should go after the daily slots');
+  console.log('levels → slots ok');
+}
+
 console.log(process.exitCode ? 'AI generator test FAILED' : 'AI generator test passed ✔', '|', ids.length, 'puzzles in pool');
 
 // Gemini client: request shape, reading the reply, errors and the Cloudflare backup

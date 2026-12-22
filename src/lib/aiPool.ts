@@ -5,6 +5,7 @@ import type { GameId, Mode } from '../data/types';
 import type { AiItem, AiPool } from '../../server/aiGen.ts';
 import { readJSON, writeJSON } from './storage';
 import { todayNumber } from './daily';
+import type { Difficulty } from './difficulty';
 
 const KEY = 'aipool';
 /** How often to look for new puzzles (the server makes them once a night). */
@@ -66,9 +67,10 @@ function isUpcomingDaily(id: string, today = todayNumber()) {
   return !!p && p.n <= 2 && p.day >= today && p.day <= today + 3;
 }
 
-/** The newest AI puzzle for this game that isn't in `played` and isn't a current daily, if any. */
-export function nextAiId(mode: Mode, game: GameId, played: Record<string, unknown>) {
+/** The newest AI puzzle for this game that isn't in `played` and isn't a current daily, if any.
+ *  With a level, only puzzles the AI wrote for that level (or older ones written before levels). */
+export function nextAiId(mode: Mode, game: GameId, played: Record<string, unknown>, level?: Difficulty) {
   return aiItems(mode, game)
     .reverse()
-    .find((i) => !played[i.id] && !isUpcomingDaily(i.id))?.id;
+    .find((i) => !played[i.id] && !isUpcomingDaily(i.id) && (!level || !i.level || i.level === level))?.id;
 }

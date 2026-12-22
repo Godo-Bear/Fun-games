@@ -12,7 +12,7 @@ import { formatDate, formatTime } from '../lib/daily';
 import { readJSON, writeJSON } from '../lib/storage';
 import { Modal } from './Modal';
 import { challengeState, pointsFor, useSocial } from '../lib/social';
-import { isUnlimited, newUnlimitedId } from '../lib/unlimited';
+import { isUnlimited, newUnlimitedId, nextPracticeId } from '../lib/unlimited';
 import { isAiId } from '../lib/aiPool';
 import { useToast } from './Toast';
 
@@ -260,8 +260,6 @@ export function GameShell(props: Props) {
     writeJSON(`seenHelp:${game}`, true);
   };
 
-  const list = puzzleList(mode, game) as { id: string }[];
-  const nextPuzzle = list.find((p) => !stats.results[p.id] && p.id !== puzzleId);
   const result = stats.results[puzzleId];
   const dist = DISTRIBUTION[game];
   const otherMode: Mode = mode === 'medtech' ? 'general' : 'medtech';
@@ -483,8 +481,8 @@ export function GameShell(props: Props) {
           <button
             onClick={() => {
               setStatsOpen(false);
-              // unplayed archive puzzles first, then endless new rounds
-              play(nextPuzzle?.id ?? newUnlimitedId(mode, game));
+              // unplayed archive puzzles at the picked level first, then endless new rounds
+              play(nextPracticeId(mode, game, [puzzleId, ...Object.values(todaysDailies(mode, game))]));
             }}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-ink py-3 font-bold hover:bg-neutral-100 dark:border-neutral-300 dark:hover:bg-neutral-800"
           >

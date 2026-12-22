@@ -40,6 +40,65 @@ export interface AiItem {
    *  todayNumber), and n = 0 is that day's daily puzzle: nobody can have seen it before. */
   id: string;
   puzzle: AiPuzzleData;
+  /** the level the AI wrote it for. That day's Hard daily is n = 0, Medium n = 1, Easy n = 2. */
+  level?: AiLevel;
+}
+
+export type AiLevel = 'easy' | 'medium' | 'hard';
+const LEVELS: AiLevel[] = ['easy', 'medium', 'hard'];
+/** Which puzzle number (n in the id) holds each level's daily */
+const LEVEL_SLOT: Record<AiLevel, number> = { hard: 0, medium: 1, easy: 2 };
+
+/** What makes a puzzle Easy, Medium or Hard in each game (the site has a daily at each level). */
+const LEVEL_GUIDE: Record<AiGame, Record<AiLevel, string>> = {
+  wordle: {
+    easy: 'a very common everyday word most children know, with common letters and no repeated letter',
+    medium: 'a familiar word',
+    hard: 'a fair but less common word, or one with a repeated or uncommon letter (like J, K, V, X, Z)',
+  },
+  connections: {
+    easy: 'four plain, obvious categories with no red herrings; even level 3 is a simple category, not wordplay',
+    medium: 'one or two words that could fit another group; level 3 may use simple wordplay',
+    hard: 'several red herrings and a clever wordplay group at level 3',
+  },
+  strands: {
+    easy: 'an obvious theme with a plain clue and short, common words (4 to 6 letters)',
+    medium: 'a fairly clear theme with a playful clue',
+    hard: 'a cleverer clue that needs some thought, with longer words (6 to 8 letters)',
+  },
+  mini: {
+    easy: 'plain, dictionary-style clues and very common words',
+    medium: 'mostly straightforward clues with a few playful ones',
+    hard: 'tricky, punny or misleading clues (still fair)',
+  },
+  inventors: {
+    easy: 'very famous inventions and inventors that most people have heard of',
+    medium: 'a mix of famous and less famous ones',
+    hard: 'real but lesser-known inventions and inventors',
+  },
+  clues: {
+    easy: 'a very well-known invention; even clue 1 gives a fair hint',
+    medium: 'a fairly well-known invention',
+    hard: 'a less obvious invention, with a cryptic first clue',
+  },
+  claims: {
+    easy: 'exactly 3 features: a simple, everyday object',
+    medium: 'exactly 4 features',
+    hard: 'exactly 5 features',
+  },
+};
+
+function levelLines(game: AiGame, count: number): string {
+  const lines = LEVELS.slice()
+    .reverse()
+    .map((l) => `- "${l}": ${LEVEL_GUIDE[game][l]}`)
+    .join('\n');
+  return (
+    `Write one puzzle for each level, easy, medium and hard${count > 3 ? `, then ${count - 3} more at any level` : ''}. ` +
+    'Give every puzzle a "level" field ("easy", "medium" or "hard"). The levels:\n' +
+    lines +
+    '\nEven in a specialist theme, easy puzzles use well-known terms.\n'
+  );
 }
 
 export interface AiPool {
@@ -72,7 +131,7 @@ const SYSTEM =
 
 function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): string {
   const avoidLine = avoid.length ? `\nDo not reuse any of these: ${avoid.slice(-80).join('; ')}.` : '';
-  const base = `${THEME[mode]}\nWrite ${count} new puzzles.${avoidLine}\n`;
+  const base = `${THEME[mode]}\nWrite ${Math.max(3, count)} new puzzles.${avoidLine}\n${levelLines(game, count)}`;
   switch (game) {
     case 'wordle':
       return (
@@ -337,7 +396,6 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
         const seen = new Set(existingKeys(mode, game, pool).map((k) => k.toLowerCase()));
         const reply = await llm(SYSTEM, prompt(game, mode, perGame, [...seen]));
         const prefix = `ai-${mode}-${game}-${day}-`;
-        let n = pool.items.filter((i) => i.id.startsWith(prefix)).length;
         const raws = parseReply(reply);
         let added = 0;
         const why: string[] = [];
@@ -353,8 +411,16 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
             continue;
           }
           seen.add(key);
-          const id = `${prefix}${n++}`;
-          pool.items.push({ mode, game, id, puzzle: { ...ok, id } as AiPuzzleData });
+          // each level's puzzle goes in that level's daily slot (hard 0, medium 1, easy 2) while it's free
+          const level = LEVELS.includes(raw?.level) ? (raw.level as AiLevel) : undefined;
+          const taken = (k: number) => pool.items.some((i) => i.id === `${prefix}${k}`);
+          let slot = level && !taken(LEVEL_SLOT[level]) ? LEVEL_SLOT[level] : -1;
+          if (slot < 0) {
+            slot = level ? 3 : 0; // spare levelled puzzles go after the daily slots
+            while (taken(slot)) slot++;
+          }
+          const id = `${prefix}${slot}`;
+          pool.items.push({ mode, game, id, puzzle: { ...ok, id } as AiPuzzleData, ...(level ? { level } : {}) });
           report.added++;
           added++;
         }

@@ -121,7 +121,19 @@ Every game has **three dailies a day: Easy, Medium and Hard**, each a different 
 - **Hard** is last night's main AI puzzle (or, if there isn't one, a round generated for today or the archive rotation). It's the same daily as before levels had their own puzzles.
 - **Medium** and **Easy** are the AI's second and third puzzles for the day, or rounds generated just for today (ids ending `-m` and `-e`).
 
-The level picker on the home page sets the level for practice rounds (“Play more”). The level only changes how much help you get, and it's saved on each board when you start it. Hard is the original rules.
+**The puzzles themselves match the level**, not just the amount of help:
+
+- **AI puzzles:** each night the AI writes one puzzle per level for every game, with guidance for each. For example, Easy word games use very common words, Easy Common Knowledge has plain categories with no red herrings, Easy claims have 3 features, and Hard ones are trickier. Each goes in its level's daily slot.
+- **Built-in clue and inventor-matching puzzles** are graded by hand by how well known the answers are (`src/lib/levels.ts`).
+- **Generated and practice rounds** pick content by level:
+  - Lodged/Guesswork: Easy words use the most common letters, Hard words the rarest or repeated ones.
+  - Common Knowledge/Common Ground: Easy rounds use only yellow and green groups, Medium tops out at blue, Hard has one of each colour.
+  - Sutures/Tangles: Easy themes have the shortest words.
+  - Claim Construction/Claim to Fame: Easy claims have the fewest parts.
+  - Mini (MedTech mode): Easy grids use everyday words only.
+- **The Hard daily's built-in fallback** skips puzzles graded Easy.
+
+The level picker on the home page sets the level for practice rounds (“Play more”), and practice serves built-in and generated puzzles at that level. The level only changes how much help you get, and it's saved on each board when you start it. Hard is the original rules.
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |

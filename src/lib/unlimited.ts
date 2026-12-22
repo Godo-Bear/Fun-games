@@ -20,17 +20,20 @@ import { seededShuffle } from './daily';
 import { removeKeysStartingWith } from './storage';
 import { getStats } from './stats';
 import { aiItem, aiItems, isAiId, nextAiId } from './aiPool';
+import { getDifficulty, type Difficulty } from './difficulty';
+import { CONNECTION_LEVELS, GRADED_BUILT_CLUE, LEVEL_SUFFIX, archiveLevel, claimFits, levelOfRound, thirdFor, wordEase } from './levels';
 import type { AiMiniWords, AiStrandsTheme } from '../../server/aiGen.ts';
 
 export const UNLIMITED_GAMES: GameId[] = ['wordle', 'connections', 'strands', 'mini', 'inventors', 'clues', 'claims'];
 
 export const unlimitedId = (mode: Mode, game: GameId, n: number) => `x-${mode}-${game}-${n}`;
-export const newUnlimitedId = (mode: Mode, game: GameId) => {
+/** A new practice round at the level picked on the home page (its puzzle suits that level). */
+export const newUnlimitedId = (mode: Mode, game: GameId, level: Difficulty = getDifficulty()) => {
   // forget the previous unlimited board for this game so storage doesn't grow
   removeKeysStartingWith(`board:x-${mode}-${game}-`);
-  const fresh = () => unlimitedId(mode, game, Math.floor(Math.random() * 1e9));
+  const fresh = () => `${unlimitedId(mode, game, Math.floor(Math.random() * 1e9))}-${LEVEL_SUFFIX[level]}`;
   // brand-new AI-made puzzles come first, while there are unplayed ones
-  const ai = nextAiId(mode, game, getStats(mode, game, true).results);
+  const ai = nextAiId(mode, game, getStats(mode, game, true).results, level);
   if (ai) return ai;
   if (game !== 'clues' && game !== 'claims') return fresh();
   // the clue and claim games draw from a finite pool, so skip ones from recent unlimited rounds where possible
@@ -50,8 +53,16 @@ export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: numbe
     const item = aiItem(id);
     return item ? { mode: item.mode, game: item.game, n: 0 } : null;
   }
-  const m = /^x-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-(\d{1,10})$/.exec(id);
+  const m = /^x-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-(\d{1,10})(?:-[emh])?$/.exec(id);
   return m ? { mode: m[1] as Mode, game: m[2] as GameId, n: Number(m[3]) } : null;
+}
+
+/** "Play more": an unplayed built-in puzzle at the picked level (or ungraded), then endless new rounds at that level. */
+export function nextPracticeId(mode: Mode, game: GameId, exclude: string[] = []): string {
+  const level = getDifficulty();
+  const played = getStats(mode, game).results;
+  const next = (PUZZLES[mode][game] as { id: string }[]).find((p) => !played[p.id] && !exclude.includes(p.id) && (archiveLevel(game, p) ?? level) === level);
+  return next?.id ?? newUnlimitedId(mode, game, level);
 }
 
 /** Rounds outside the archive: unlimited (x-), AI-made (ai-) and generated daily rounds (d-). */
@@ -59,28 +70,35 @@ export const isUnlimited = (id: string) => id.startsWith('x-') || id.startsWith(
 
 function wordle(mode: Mode, id: string): WordlePuzzle {
   const set = PUZZLES[mode].wordle;
-  const pool = [...new Set([...(mode === 'general' ? GENERAL_ANSWERS : MEDTECH_ANSWERS).split(' '), ...set.map((p) => p.answer)])];
+  const all = [...new Set([...(mode === 'general' ? GENERAL_ANSWERS : MEDTECH_ANSWERS).split(' '), ...set.map((p) => p.answer)])];
+  const level = levelOfRound(id);
+  // Easy gets words with the most common letters, Hard the least common (and repeated letters)
+  const pool = level ? thirdFor([...all].sort((a, b) => wordEase(b) - wordEase(a) || a.localeCompare(b)), level) : all;
   const answer = seededShuffle(pool, id)[0];
   return { id, answer, blurb: set.find((p) => p.answer === answer)?.blurb };
 }
 
 function connections(mode: Mode, id: string): ConnectionsPuzzle {
   const all = PUZZLES[mode].connections.flatMap((p) => p.groups);
-  const byLevel = [0, 1, 2, 3].map((lvl) => seededShuffle(all.filter((g) => g.level === lvl), `${id}:${lvl}`));
+  // Easy uses only yellow and green groups, Medium tops out at blue, Hard has one of each (then relabelled 0–3)
+  const colours = CONNECTION_LEVELS[levelOfRound(id) ?? 'hard'];
+  const byLevel = colours.map((lvl, slot) => seededShuffle(all.filter((g) => g.level === lvl), `${id}:${slot}`));
   // first combination (one per colour) with no repeated words; there are thousands to choose from
   for (const a of byLevel[0])
     for (const b of byLevel[1])
       for (const c of byLevel[2])
         for (const d of byLevel[3]) {
           const words = [a, b, c, d].flatMap((g) => g.words);
-          if (new Set(words).size === 16) return { id, groups: [a, b, c, d] };
+          if (new Set(words).size === 16) return { id, groups: [a, b, c, d].map((g, i) => ({ ...g, level: i as 0 | 1 | 2 | 3 })) as ConnectionsPuzzle['groups'] };
         }
   return { id, groups: PUZZLES[mode].connections[0].groups };
 }
 
 function inventors(mode: Mode, id: string): InventorsPuzzle {
+  const level = levelOfRound(id);
+  const atLevel = level ? PUZZLES[mode].inventors.filter((p) => archiveLevel('inventors', p) === level) : [];
   const pairs = seededShuffle(
-    PUZZLES[mode].inventors.flatMap((p) => p.pairs),
+    (atLevel.length >= 2 ? atLevel : PUZZLES[mode].inventors).flatMap((p) => p.pairs),
     id,
   );
   const picked: typeof pairs = [];
@@ -108,7 +126,10 @@ export function unlimitedStrands(mode: Mode, id: string): { puzzle: StrandsPuzzl
       }
     }
   }
-  const themes = STRANDS_BANK[mode];
+  // Easy themes have the shortest words, Hard the longest
+  const level = levelOfRound(id);
+  const avg = (t: { words: string[] }) => t.words.reduce((a, w) => a + w.length, 0) / t.words.length;
+  const themes = level ? thirdFor([...STRANDS_BANK[mode]].sort((a, b) => avg(a) - avg(b)), level) : STRANDS_BANK[mode];
   for (let tries = 0; tries < 20; tries++) {
     const theme = themes[Math.floor(rand() * themes.length)];
     const words = pickStrandsWords(theme.spangram, theme.words, rand);
@@ -136,7 +157,8 @@ function miniClues(mode: Mode) {
 
 /** A fresh lattice crossword; in MedTech mode the top row is always an IP or medtech word. */
 export function unlimitedMini(mode: Mode, id: string): MiniPuzzle {
-  const base = miniClues(mode);
+  // MedTech Easy grids use everyday words only (no jargon)
+  const base = mode === 'medtech' && levelOfRound(id) === 'easy' ? { clues: MINI_BANK_EVERYDAY, themed: Object.keys(MINI_BANK_EVERYDAY) } : miniClues(mode);
   // an AI-made word set: its words go first (top row) and join the usual clued words for the rest of the grid
   const ai = isAiId(id) ? (aiItem(id)?.puzzle as AiMiniWords | undefined) : undefined;
   const clues = ai ? { ...base.clues, ...ai.clues } : base.clues;
@@ -210,13 +232,18 @@ export function clueOptions(mode: Mode) {
 }
 
 export function unlimitedClue(mode: Mode, id: string): CluePuzzle {
-  const pool = cluePool(mode);
-  return { ...seededShuffle(pool, id)[0], id };
+  const all = cluePool(mode);
+  const level = levelOfRound(id);
+  // hand-graded written puzzles; the ones built from inventor pairs are Hard
+  const atLevel = level ? all.filter((p) => (archiveLevel('clues', p) ?? GRADED_BUILT_CLUE) === level) : [];
+  return { ...seededShuffle(atLevel.length ? atLevel : all, id)[0], id };
 }
 
 /** A claim from the mode's collection, picked by the round's seed. */
 export function unlimitedClaim(mode: Mode, id: string): ClaimPuzzle {
-  return { ...seededShuffle(PUZZLES[mode].claims, id)[0], id };
+  const level = levelOfRound(id);
+  const atLevel = level ? PUZZLES[mode].claims.filter((p) => claimFits(p.parts.length - 2, level)) : [];
+  return { ...seededShuffle(atLevel.length ? atLevel : PUZZLES[mode].claims, id)[0], id };
 }
 
 export function unlimitedPuzzle(mode: Mode, game: GameId, id: string) {

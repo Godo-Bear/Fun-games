@@ -7,8 +7,9 @@
 //   Easy   — the AI's third puzzle for the day (ai-…-<day>-2), or a round generated for today (d-…-<day>-e)
 // A daily is always played on its own level, whatever level is picked for practice.
 import type { GameId, Mode } from '../data/types';
-import { dailyPuzzleId, locatePuzzle } from '../data';
-import { todayNumber } from './daily';
+import { locatePuzzle, puzzleList } from '../data';
+import { archiveLevel } from './levels';
+import { dailyIndex, todayNumber } from './daily';
 import { todaysAiDaily } from './aiPool';
 import { DIFFICULTIES, getDifficulty, type Difficulty } from './difficulty';
 import { parseUnlimited } from './unlimited';
@@ -19,7 +20,15 @@ export const generatedDailyId = (mode: Mode, game: GameId, day = todayNumber()) 
 
 /** Today's Hard daily (the original, one-a-day daily). */
 export function todaysDailyId(mode: Mode, game: GameId): string {
-  return todaysAiDaily(mode, game) ?? (GENERATED.includes(game) ? generatedDailyId(mode, game) : dailyPuzzleId(mode, game));
+  return todaysAiDaily(mode, game) ?? (GENERATED.includes(game) ? generatedDailyId(mode, game) : hardRotationId(mode, game));
+}
+
+/** The built-in puzzle for today's Hard daily when there's no AI one: the rotation skips puzzles graded Easy. */
+function hardRotationId(mode: Mode, game: GameId): string {
+  const all = puzzleList(mode, game);
+  const list = all.filter((p) => archiveLevel(game, p) !== 'easy');
+  const pick = list.length ? list : all;
+  return pick[dailyIndex(pick.length)].id;
 }
 
 /** Today's three dailies for a game, by level. */
