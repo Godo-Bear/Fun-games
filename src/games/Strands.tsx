@@ -6,7 +6,8 @@ import { STRANDS_LAYOUTS } from '../data/strandsLayouts';
 import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
 
 const ROWS = 8;
@@ -48,7 +49,7 @@ export function Strands({ puzzle, mode, index, isDaily, layout: givenLayout }: {
   const layout = givenLayout ?? STRANDS_LAYOUTS[puzzle.id];
   const letters = useMemo(() => layout.rows.join('').split(''), [layout]);
   const words = useMemo(() => [puzzle.spangram, ...puzzle.words], [puzzle]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ found: [], log: [], bonus: [], hintsUsed: 0, hint: null, difficulty: getDifficulty() }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ found: [], log: [], bonus: [], hintsUsed: 0, hint: null, difficulty: startDifficulty(puzzle.id) }));
   const difficulty = boardDifficulty(saved);
   /** non-theme words needed per hint */
   const HINT_COST: number = RULES[difficulty].strandsHintCost;

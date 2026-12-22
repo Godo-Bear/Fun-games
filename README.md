@@ -116,7 +116,12 @@ Players can send feedback (idea, bug, puzzle problem or other) from the home pag
 
 ## Difficulty
 
-Pick **Easy**, **Medium** or **Hard** on the home page. Everyone gets the same puzzle, and the level only changes how much help you get. The level is saved on each board when you start it, so changing it later doesn't affect a puzzle you're halfway through. The default is Medium, which is a bit easier than the original rules. Hard is the original rules.
+Every game has **three dailies a day: Easy, Medium and Hard**, each a different puzzle, and each one scores, so playing all three earns more points (Easy 50%, Medium 75%, Hard 100% of a puzzle's points). Each game card on the home page has a button for each, and after finishing a daily the results screen offers the others. A game's 🔥 streak counts days with at least one daily won.
+
+- **Hard** is last night's main AI puzzle (or, if there isn't one, a round generated for today or the archive rotation). It's the same daily as before levels had their own puzzles.
+- **Medium** and **Easy** are the AI's second and third puzzles for the day, or rounds generated just for today (ids ending `-m` and `-e`).
+
+The level picker on the home page sets the level for practice rounds (“Play more”). The level only changes how much help you get, and it's saved on each board when you start it. Hard is the original rules.
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |

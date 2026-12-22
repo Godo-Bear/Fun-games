@@ -1,4 +1,5 @@
 // Client for accounts, friends, challenges and groups (server/api.ts).
+import type { Difficulty } from './difficulty';
 import { markTipDone } from './tips';
 import type { TierId } from './rank';
 import { POINT_FACTOR } from './difficulty';
@@ -21,6 +22,8 @@ export interface ServerResult {
   score: number;
   at: number;
   day?: number;
+  /** a daily's level: each game has one daily per level a day */
+  level?: Difficulty;
 }
 
 export interface DailyBoard {
@@ -291,7 +294,7 @@ function localResults() {
   for (const mode of ['medtech', 'general'] as Mode[])
     for (const game of GAME_ORDER) {
       const stats = getStats(mode, game);
-      for (const [id, r] of Object.entries(stats.results)) out[id] = { game, mode, won: r.won, score: r.score, points: pointsFor(game, r), ...(r.day !== undefined ? { day: r.day } : {}) };
+      for (const [id, r] of Object.entries(stats.results)) out[id] = { game, mode, won: r.won, score: r.score, points: pointsFor(game, r), ...(r.day !== undefined ? { day: r.day, level: r.difficulty ?? 'hard' } : {}) };
     }
   return out;
 }

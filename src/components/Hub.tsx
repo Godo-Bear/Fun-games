@@ -10,7 +10,8 @@ import { ModeToggle } from './ModeToggle';
 import { DifficultyPicker } from './DifficultyPicker';
 import { StreakCard } from './StreakCard';
 import { GAMES, GAME_ORDER, MODE_LABEL, puzzleList } from '../data';
-import { todaysDailyId } from '../lib/dailyId';
+import { todaysDailies } from '../lib/dailyId';
+import { DIFFICULTIES, DIFFICULTY_LABEL } from '../lib/difficulty';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats } from '../lib/stats';
 import { formatDate } from '../lib/daily';
@@ -70,10 +71,10 @@ export function Hub() {
           {GAME_ORDER.map((game) => {
             const meta = GAMES[game];
             const list = puzzleList(mode, game) as { id: string }[];
-            const daily = todaysDailyId(mode, game);
+            const dailies = todaysDailies(mode, game);
+            const daily = dailies.hard;
             const stats = getStats(mode, game);
-            const todayResult = stats.results[daily];
-            const inProgress = !todayResult && readJSON<unknown>(`board:${daily}`, null) !== null;
+            const doneToday = DIFFICULTIES.filter((d) => stats.results[dailies[d]]).length;
             const playedCount = stats.played + getStats(mode, game, true).played;
             // archive puzzles first, then endless generated rounds, so a game never runs out
             return (
@@ -92,30 +93,39 @@ export function Hub() {
                       🔥 {displayStreak(stats)} day streak
                     </span>
                     <span>{playedCount} played</span>
+                    <span className={doneToday === 3 ? 'font-semibold text-hit' : ''}>{doneToday}/3 dailies today</span>
                   </div>
-                  <div className="mt-4 flex gap-2">
-                    <button
-                      onClick={() => play(daily)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-ink py-2.5 text-sm font-bold text-white hover:opacity-90 dark:bg-white dark:text-ink"
-                    >
-                      {todayResult ? (
-                        <>
-                          <Check size={16} /> See today’s result
-                        </>
-                      ) : inProgress ? (
-                        'Continue'
-                      ) : (
-                        'Play today'
-                      )}
-                    </button>
-                    <button
-                      onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? newUnlimitedId(mode, game))}
-                      className="flex items-center gap-1.5 rounded-full border border-ink px-4 py-2.5 text-sm font-bold whitespace-nowrap hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
-                      title="Another puzzle: unplayed archive puzzles first, then endless new rounds"
-                    >
-                      <InfinityIcon size={16} /> Play more
-                    </button>
+                  {/* three dailies a day, one per level, each a different puzzle */}
+                  <div className="mt-4 grid grid-cols-3 gap-1.5" role="group" aria-label={`Today’s ${meta.name[mode]} dailies`}>
+                    {DIFFICULTIES.map((d) => {
+                      const id = dailies[d];
+                      const result = stats.results[id];
+                      const started = !result && readJSON<unknown>(`board:${id}`, null) !== null;
+                      return (
+                        <button
+                          key={d}
+                          onClick={() => play(id)}
+                          aria-label={`${DIFFICULTY_LABEL[d]} daily${result ? (result.won ? ', solved' : ', finished') : started ? ', in progress' : ''}`}
+                          className={`flex items-center justify-center gap-1 rounded-full py-2.5 text-sm font-bold transition-opacity ${
+                            result
+                              ? 'border border-rule bg-neutral-100 text-neutral-600 dark:border-rule-dark dark:bg-neutral-800 dark:text-neutral-300'
+                              : 'bg-ink text-white hover:opacity-90 dark:bg-white dark:text-ink'
+                          }`}
+                        >
+                          {result ? <Check size={15} /> : null}
+                          {DIFFICULTY_LABEL[d]}
+                          {started && '…'}
+                        </button>
+                      );
+                    })}
                   </div>
+                  <button
+                    onClick={() => play(list.find((p) => !stats.results[p.id] && p.id !== daily)?.id ?? newUnlimitedId(mode, game))}
+                    className="mt-2 flex items-center justify-center gap-1.5 rounded-full border border-ink py-2 text-sm font-bold whitespace-nowrap hover:bg-neutral-100 dark:border-neutral-400 dark:hover:bg-neutral-800"
+                    title="Another puzzle: unplayed archive puzzles first, then endless new rounds"
+                  >
+                    <InfinityIcon size={16} /> Play more
+                  </button>
                 </div>
               </article>
             );
@@ -123,7 +133,7 @@ export function Hub() {
         </div>
 
         <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-neutral-500 dark:border-rule-dark">
-          Stats, streaks and progress are saved separately for each mode and synced to your account. Each daily puzzle is brand new, made overnight, and only dailies count toward leaderboards. “Play more” is for practice: the archive, then endless new rounds. An independent fan project inspired by daily newspaper puzzles.
+          Stats, streaks and progress are saved separately for each mode and synced to your account. Every game has three dailies a day, Easy, Medium and Hard, each a different puzzle, and each one scores (harder ones score more). Only dailies count toward leaderboards. “Play more” is for practice: the archive, then endless new rounds. An independent fan project inspired by daily newspaper puzzles.
           <div className="mt-4">
             <FeedbackButton className="inline-flex items-center gap-1.5 rounded-full border border-ink px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-100 dark:border-neutral-300 dark:text-white dark:hover:bg-neutral-800" />
           </div>

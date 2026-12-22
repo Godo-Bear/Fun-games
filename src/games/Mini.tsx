@@ -7,7 +7,8 @@ import { Keyboard } from '../components/Keyboard';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { formatTime } from '../lib/daily';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
 import { buildEntries, N, type Dir } from '../lib/crossword';
 
@@ -34,7 +35,7 @@ export function Mini({ puzzle, mode, index, isDaily }: { puzzle: MiniPuzzle; mod
     seconds: 0,
     status: 'playing',
     helped: false,
-    difficulty: getDifficulty(),
+    difficulty: startDifficulty(puzzle.id),
   }));
   const difficulty = boardDifficulty(saved);
   const firstCell = entries[0]?.cells[0] ?? 0;

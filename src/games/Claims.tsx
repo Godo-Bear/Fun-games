@@ -9,9 +9,9 @@ import { seededShuffle } from "../lib/daily";
 import {
   RULES,
   boardDifficulty,
-  getDifficulty,
   type Difficulty,
-} from "../lib/difficulty";
+} from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from "../lib/stats";
 
 interface Saved {
@@ -63,7 +63,7 @@ export function Claims({
       locked: Array(n).fill(false),
       checks: [],
       status: "playing",
-      difficulty: getDifficulty(),
+      difficulty: startDifficulty(puzzle.id),
     }),
   );
   const difficulty = boardDifficulty(saved);

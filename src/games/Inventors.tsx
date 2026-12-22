@@ -6,7 +6,8 @@ import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { seededShuffle } from '../lib/daily';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
 
 const PAIR_COLORS = ['bg-[#f9df6d]', 'bg-[#a0c35a]', 'bg-[#b0c4ef]', 'bg-[#ba81c5]', 'bg-[#f6b47b]'];
@@ -21,7 +22,7 @@ interface Saved {
 
 export function Inventors({ puzzle, mode, index, isDaily }: { puzzle: InventorsPuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const order = useMemo(() => seededShuffle(puzzle.pairs.map((_, i) => i), puzzle.id + ':inventors'), [puzzle]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ matched: [], mistakes: 0, log: [], status: 'playing', difficulty: getDifficulty() }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ matched: [], mistakes: 0, log: [], status: 'playing', difficulty: startDifficulty(puzzle.id) }));
   const difficulty = boardDifficulty(saved);
   const MAX_MISTAKES: number = RULES[difficulty].mistakes;
   const [pickInvention, setPickInvention] = useState<number | null>(null);

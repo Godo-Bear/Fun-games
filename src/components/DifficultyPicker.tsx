@@ -6,7 +6,7 @@ const HELP = {
   hard: 'The original rules · full points',
 } as const;
 
-/** Easy / Medium / Hard: applies to puzzles you start from now on. */
+/** Easy / Medium / Hard for practice rounds ("Play more"). Each daily has its own level: there's one of each a day. */
 export function DifficultyPicker() {
   const [difficulty, setDifficulty] = useDifficulty();
   return (
@@ -29,6 +29,7 @@ export function DifficultyPicker() {
       <p className="text-xs text-neutral-500" aria-live="polite">
         {HELP[difficulty]}
       </p>
+      <p className="max-w-sm text-center text-xs text-neutral-500">Every game has an Easy, a Medium and a Hard daily, each a different puzzle: play all three for more points. This picks the level for practice.</p>
     </div>
   );
 }

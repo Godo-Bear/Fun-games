@@ -54,15 +54,16 @@ export function parseAiId(id: string) {
   return m ? { day: Number(m[1]), n: Number(m[2]) } : null;
 }
 
-export const aiDailyId = (mode: Mode, game: GameId, day = todayNumber()) => `ai-${mode}-${game}-${day}-0`;
+/** n = 0 is the Hard daily, 1 the Medium daily, 2 the Easy daily */
+export const aiDailyId = (mode: Mode, game: GameId, day = todayNumber(), n = 0) => `ai-${mode}-${game}-${day}-${n}`;
 
-/** Today's AI-made daily for this game, if last night's run made one. */
-export const todaysAiDaily = (mode: Mode, game: GameId, day = todayNumber()) => (byId.has(aiDailyId(mode, game, day)) ? aiDailyId(mode, game, day) : undefined);
+/** One of today's AI-made dailies for this game, if last night's run made it. */
+export const todaysAiDaily = (mode: Mode, game: GameId, day = todayNumber(), n = 0) => (byId.has(aiDailyId(mode, game, day, n)) ? aiDailyId(mode, game, day, n) : undefined);
 
 /** Today's and upcoming dailies are kept out of practice, so nobody sees them early. */
 function isUpcomingDaily(id: string, today = todayNumber()) {
   const p = parseAiId(id);
-  return !!p && p.n === 0 && p.day >= today && p.day <= today + 3;
+  return !!p && p.n <= 2 && p.day >= today && p.day <= today + 3;
 }
 
 /** The newest AI puzzle for this game that isn't in `played` and isn't a current daily, if any. */

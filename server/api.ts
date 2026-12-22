@@ -70,6 +70,8 @@ export interface Result {
   at: number;
   /** day number when this was that day's daily puzzle */
   day?: number;
+  /** that daily's level (each game has an Easy, a Medium and a Hard daily a day); missing on older results */
+  level?: string;
 }
 
 interface Profile {
@@ -160,9 +162,11 @@ const GAMES = new Set([
 ]);
 const MODES = new Set(["medtech", "general"]);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-// archive puzzles (mc01), AI-made puzzles (ai-medtech-claims-349-0) and generated daily rounds (d-general-wordle-349)
+// archive puzzles (mc01), AI-made puzzles (ai-medtech-claims-349-0) and generated daily rounds
+// (d-general-wordle-349 for Hard, d-general-wordle-349-e / -m for Easy / Medium)
 const PUZZLE_ID =
-  /^(?:[a-z]{2}\d{2}|ai-(?:medtech|general)-[a-z]+-\d{1,6}-\d{1,3}|d-(?:medtech|general)-[a-z]+-\d{1,6})$/;
+  /^(?:[a-z]{2}\d{2}|ai-(?:medtech|general)-[a-z]+-\d{1,6}-\d{1,3}|d-(?:medtech|general)-[a-z]+-\d{1,6}(?:-[em])?)$/;
+const LEVELS = new Set(["easy", "medium", "hard"]);
 const DAILY_TTL = 8 * DAY;
 // day numbers count from 1 Jan 2026 in the player's local time; allow for time zones either side of UTC
 const serverDay = () =>
@@ -625,12 +629,18 @@ async function route(
       )
         continue;
       const day = Number(r.day);
+      const level = LEVELS.has(String(r.level)) ? String(r.level) : undefined;
       const daily =
         Number.isInteger(day) &&
         Math.abs(day - serverDay()) <= 2 &&
-        // one daily per game and mode per day
+        // one daily per game, mode and level per day (older apps send no level: one a day;
+        // results saved before levels had their own dailies count as Hard)
         !Object.values(me.results).some(
-          (x) => x.day === day && x.game === r.game && x.mode === r.mode,
+          (x) =>
+            x.day === day &&
+            x.game === r.game &&
+            x.mode === r.mode &&
+            (!level || (x.level ?? "hard") === level),
         );
       me.results[puzzleId] = {
         game: String(r.game),
@@ -639,7 +649,7 @@ async function route(
         won: !!r.won,
         score,
         at: Date.now(),
-        ...(daily ? { day } : {}),
+        ...(daily ? { day, ...(level ? { level } : {}) } : {}),
       };
       added.push(puzzleId);
     }

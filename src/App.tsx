@@ -11,7 +11,7 @@ import { Clubhouse, type ClubTab } from './components/Clubhouse';
 import { getAuth, pushResults, useSocial } from './lib/social';
 import { Welcome } from './components/Welcome';
 import { refreshAiPool, AI_POOL_EVENT } from './lib/aiPool';
-import { todaysDailyId } from './lib/dailyId';
+import { isTodaysDaily, todaysDailyAt } from './lib/dailyId';
 import { todayNumber } from './lib/daily';
 import { parseUnlimited, unlimitedMini, unlimitedPuzzle, unlimitedStrands } from './lib/unlimited';
 import type { ClaimPuzzle, CluePuzzle, ConnectionsPuzzle, InventorsPuzzle, WordlePuzzle } from './data/types';
@@ -52,8 +52,8 @@ function UnlimitedBoard({ id, mode, game, isDaily }: { id: string; mode: Mode; g
 
 function GameScreen({ id }: { id: string }) {
   const unl = parseUnlimited(id);
-  // today's daily is an AI-made puzzle or a round generated for today; any other round is practice
-  const daily = unl ? id === todaysDailyId(unl.mode, unl.game) : false;
+  // today's dailies are AI-made puzzles or rounds generated for today; any other round is practice
+  const daily = unl ? isTodaysDaily(id) : false;
   if (unl?.game === 'strands' || unl?.game === 'mini') return <UnlimitedBoard key={id} id={id} mode={unl.mode} game={unl.game} isDaily={daily} />;
   if (unl) {
     const props = { mode: unl.mode, index: daily ? todayNumber() : -1, isDaily: daily };
@@ -66,7 +66,7 @@ function GameScreen({ id }: { id: string }) {
   }
   const loc = locatePuzzle(id)!;
   const { mode, game, index } = loc;
-  const isDaily = id === todaysDailyId(mode, game);
+  const isDaily = isTodaysDaily(id);
   const props = { mode, index, isDaily };
   switch (game) {
     case 'wordle':
@@ -159,7 +159,7 @@ export function App() {
       toggleDark: () => setDark((d) => !d),
       goHub: () => navigate('#/'),
       play: (id: string) => navigate(`#/play/${id}`),
-      playDaily: (m: Mode, g: GameId) => navigate(`#/play/${todaysDailyId(m, g)}`),
+      playDaily: (m: Mode, g: GameId) => navigate(`#/play/${todaysDailyAt(m, g)}`),
       go: navigate,
     }),
     [mode, dark, navigate],

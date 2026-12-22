@@ -3,8 +3,8 @@ import { ArrowLeft, BarChart3, Flag, Infinity as InfinityIcon, Globe2, Swords, U
 import type { GameId, Mode } from '../data/types';
 import { FeedbackButton } from './Feedback';
 import { GAMES, MODE_LABEL, puzzleList } from '../data';
-import { todaysDailyId } from '../lib/dailyId';
-import { DIFFICULTY_LABEL, useDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty, todaysDailies, todaysDailyAt, todaysDailyId } from '../lib/dailyId';
+import { DIFFICULTIES, DIFFICULTY_LABEL, POINT_FACTOR, useDifficulty, type Difficulty } from '../lib/difficulty';
 import { GameIcon } from './GameIcon';
 import { useApp } from '../lib/app';
 import { displayStreak, getStats, type GameStats } from '../lib/stats';
@@ -209,6 +209,26 @@ function ArchiveDrawer({ open, onClose, game, mode, current }: { open: boolean; 
   );
 }
 
+/** After a daily: today's other levels for this game, each a different puzzle worth more points. */
+function MoreDailies({ mode, game, current, results, onPlay }: { mode: Mode; game: GameId; current: string; results: GameStats['results']; onPlay: (id: string) => void }) {
+  const dailies = todaysDailies(mode, game);
+  const left = DIFFICULTIES.filter((d) => dailies[d] !== current && !results[dailies[d]]);
+  if (!left.length) return <p className="mb-5 text-center text-sm font-semibold">🎉 You’ve played all three of today’s dailies for this game.</p>;
+  return (
+    <div className="mb-5">
+      <div className="mb-2 text-xs font-bold tracking-widest uppercase">More dailies today</div>
+      <div className="flex gap-2">
+        {left.map((d) => (
+          <button key={d} onClick={() => onPlay(dailies[d])} className="flex flex-1 flex-col items-center rounded-lg border border-ink py-2 font-bold hover:bg-neutral-100 dark:border-neutral-300 dark:hover:bg-neutral-800">
+            {DIFFICULTY_LABEL[d]} daily
+            <span className="text-xs font-normal text-neutral-500">new puzzle · {Math.round(POINT_FACTOR[d] * 100)}% points</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function GameShell(props: Props) {
   const { game, mode, puzzleId, index, isDaily, howTo, share, resultTitle, resultText, statsOpen, setStatsOpen, headerExtra, onGiveUp, children } = props;
   const { goHub, dark, toggleDark, setMode, playDaily, play, go } = useApp();
@@ -219,8 +239,8 @@ export function GameShell(props: Props) {
   const [giveUpOpen, setGiveUpOpen] = useState(false);
   const unlimited = !isDaily && isUnlimited(puzzleId);
   // the level this board is played on (fixed when it was started; a fresh board uses the current choice)
-  const [chosen] = useDifficulty();
-  const level: Difficulty = readJSON<{ difficulty?: Difficulty } | null>(`board:${puzzleId}`, null)?.difficulty ?? (readJSON<unknown>(`board:${puzzleId}`, null) ? 'hard' : chosen);
+  useDifficulty(); // re-render when the practice level changes
+  const level: Difficulty = readJSON<{ difficulty?: Difficulty } | null>(`board:${puzzleId}`, null)?.difficulty ?? (readJSON<unknown>(`board:${puzzleId}`, null) ? 'hard' : startDifficulty(puzzleId));
   const [stats, setStats] = useState(() => getStats(mode, game, unlimited));
   const countdown = useCountdown();
 
@@ -267,6 +287,7 @@ export function GameShell(props: Props) {
               onClick={() => {
                 setMode(otherMode);
                 if (unlimited) play(newUnlimitedId(otherMode, game));
+                else if (isDaily) play(todaysDailyAt(otherMode, game, level)); // same level in the other mode
                 else playDaily(otherMode, game);
               }}
               className="ml-1 hidden shrink-0 items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs font-semibold hover:border-ink sm:inline-flex dark:border-rule-dark dark:hover:border-neutral-300"
@@ -326,7 +347,7 @@ export function GameShell(props: Props) {
             New puzzle
           </button>
         ) : !isDaily ? (
-          <button onClick={() => play(todaysDailyId(mode, game))} className="font-semibold underline underline-offset-2">
+          <button onClick={() => play(todaysDailyAt(mode, game))} className="font-semibold underline underline-offset-2">
             Go to today’s puzzle
           </button>
         ) : (
@@ -355,7 +376,7 @@ export function GameShell(props: Props) {
 
       <Modal open={giveUpOpen && !!onGiveUp} onClose={() => setGiveUpOpen(false)} title="Give up?">
         <p className="text-[15px] leading-relaxed">
-          You’ll see the answer, and this puzzle counts as a loss (0 points{isDaily ? ', and it ends your streak for this game' : ''}).
+          You’ll see the answer, and this puzzle counts as a loss (0 points{isDaily ? '. Unless you win another of today’s dailies for this game, it ends your streak' : ''}).
         </p>
         <div className="mt-6 flex gap-3">
           <button onClick={() => setGiveUpOpen(false)} className="flex-1 rounded-full border border-ink py-3 font-bold dark:border-neutral-300">
@@ -419,6 +440,7 @@ export function GameShell(props: Props) {
             )}
           </div>
         )}
+        {result && isDaily && <MoreDailies mode={mode} game={game} current={puzzleId} results={stats.results} onPlay={(id) => { setStatsOpen(false); play(id); }} />}
         <StatsBody stats={stats} game={game} highlight={result?.won && dist ? dist.bucket(result.score) : undefined} />
         {share && (
           <div className="mt-6 flex flex-col gap-3 border-t border-rule pt-5 sm:flex-row sm:items-center dark:border-rule-dark">

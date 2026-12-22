@@ -6,8 +6,9 @@ import { GameShell } from '../components/GameShell';
 import { Keyboard, type KeyState } from '../components/Keyboard';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
 
 type Mark = 'correct' | 'present' | 'absent';
 const WORD_LEN = 5;
@@ -76,7 +77,7 @@ interface Saved {
 
 export function Wordle({ puzzle, mode, index, isDaily }: { puzzle: WordlePuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const answer = puzzle.answer.toUpperCase();
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: getDifficulty() }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: startDifficulty(puzzle.id) }));
   const difficulty = boardDifficulty(saved);
   const MAX_GUESSES: number = RULES[difficulty].wordleGuesses;
   const [current, setCurrent] = useState('');

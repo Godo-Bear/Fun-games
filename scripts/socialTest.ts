@@ -113,5 +113,31 @@ const friends = me.friends.find((f: any) => f.id === amy.user.id);
 if (!('rank' in friends)) fail('friend summary has no rank');
 console.log('races ok');
 
+// ---- three dailies a game per day: one per level ----
+{
+  const dan = await signup('lvl_dan');
+  if (!dan?.token) fail('signup: ' + JSON.stringify(dan));
+  const d = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000);
+  const r = (level: string | undefined, points: number) => ({ game: 'connections', mode: 'medtech', won: true, score: 0, points, day: d, ...(level ? { level } : {}) });
+  await call('/me/results', { results: {
+    [`d-medtech-connections-${d}-e`]: r('easy', 25),
+    [`d-medtech-connections-${d}-m`]: r('medium', 38),
+    [`ai-medtech-connections-${d}-0`]: r('hard', 50),
+    [`ai-medtech-connections-${d}-7`]: r('easy', 25), // a second Easy daily the same day doesn't count
+  } }, dan.token);
+  const meRes = await call('/me', undefined, dan.token);
+  if (!meRes.data?.results) fail('me: ' + JSON.stringify(meRes).slice(0, 300));
+  const me = meRes.data as { results: Record<string, { day?: number; level?: string }> };
+  const daily = Object.entries(me.results).filter(([, x]) => x.day === d).map(([id, x]) => `${id}:${x.level}`).sort();
+  if (daily.length !== 3 || !daily.includes(`d-medtech-connections-${d}-e:easy`) || !daily.includes(`d-medtech-connections-${d}-m:medium`)) fail('each level should have its own daily: ' + daily.join(', '));
+  if (me.results[`ai-medtech-connections-${d}-7`]?.day !== undefined) fail('only one Easy daily per game a day should count');
+  // an older app (no level) gets one daily a game, as before
+  const eve = await signup('lvl_eve');
+  await call('/me/results', { results: { [`ai-general-clues-${d}-0`]: { ...r(undefined, 40), game: 'clues', mode: 'general' }, [`ai-general-clues-${d}-1`]: { ...r(undefined, 40), game: 'clues', mode: 'general' } } }, eve.token);
+  const eveMe = (await call('/me', undefined, eve.token)).data as { results: Record<string, { day?: number }> };
+  if (Object.values(eveMe.results).filter((x) => x.day === d).length !== 1) fail('without a level, only one daily a game should count');
+  console.log('daily levels ok');
+}
+
 console.log(failed ? `social tests FAILED (${failed})` : 'social tests passed ✔');
 if (failed) process.exitCode = 1;

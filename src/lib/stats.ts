@@ -21,6 +21,8 @@ export interface GameStats {
   maxStreak: number;
   lastDailyDay: number | null;
   lastDailyWon: boolean;
+  /** the streak to build on today (today's dailies can each extend it once) */
+  streakBase?: number;
   results: Record<string, PuzzleResult>;
 }
 
@@ -59,21 +61,29 @@ export function recordResult(mode: Mode, game: GameId, puzzleId: string, result:
   }
   const s = getStats(mode, game);
   if (s.results[puzzleId]) return s;
-  // only one daily per game per day counts (e.g. if the daily changes after a puzzle-list update)
-  if (isDaily && s.lastDailyDay === todayNumber()) isDaily = false;
-  s.results[puzzleId] = isDaily ? { ...result, day: todayNumber() } : result;
+  const today = todayNumber();
+  // one daily per game per level per day counts (e.g. if a daily changes after a puzzle-list update)
+  const level = result.difficulty ?? 'hard';
+  if (isDaily && Object.values(s.results).some((r) => r.day === today && (r.difficulty ?? 'hard') === level)) isDaily = false;
+  s.results[puzzleId] = isDaily ? { ...result, day: today } : result;
   s.played += 1;
   if (result.won) s.wins += 1;
   if (isDaily) {
-    const today = todayNumber();
+    // the streak counts days with at least one daily won
+    if (s.lastDailyDay !== today) {
+      s.streakBase = s.lastDailyDay === today - 1 && s.lastDailyWon ? s.currentStreak : 0;
+      s.lastDailyDay = today;
+      s.lastDailyWon = false;
+    } else if (s.streakBase === undefined) {
+      s.streakBase = s.lastDailyWon ? Math.max(0, s.currentStreak - 1) : 0; // played today before levels had their own dailies
+    }
     if (result.won) {
-      s.currentStreak = s.lastDailyDay === today - 1 && s.lastDailyWon ? s.currentStreak + 1 : 1;
+      s.currentStreak = s.streakBase + 1;
+      s.lastDailyWon = true;
       s.maxStreak = Math.max(s.maxStreak, s.currentStreak);
-    } else {
+    } else if (!s.lastDailyWon) {
       s.currentStreak = 0;
     }
-    s.lastDailyDay = today;
-    s.lastDailyWon = result.won;
   }
   writeJSON(key(mode, game), s);
   window.dispatchEvent(new Event('dailyfiling:stats'));

@@ -6,7 +6,8 @@ import { clueOptions } from '../lib/unlimited';
 import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
 
 const SKIP = '__skip__';
@@ -20,7 +21,7 @@ interface Saved {
 
 export function Clues({ puzzle, mode, index, isDaily }: { puzzle: CluePuzzle; mode: Mode; index: number; isDaily: boolean }) {
   const options = useMemo(() => clueOptions(mode), [mode]);
-  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: getDifficulty() }));
+  const [saved, setSaved] = usePersistentState<Saved>(`board:${puzzle.id}`, () => ({ guesses: [], status: 'playing', difficulty: startDifficulty(puzzle.id) }));
   const difficulty = boardDifficulty(saved);
   // easier levels get extra guesses once all five clues are showing
   const maxGuesses = 5 + RULES[difficulty].extraClueGuesses;

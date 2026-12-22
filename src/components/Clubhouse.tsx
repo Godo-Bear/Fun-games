@@ -271,7 +271,7 @@ export function Leaderboard({ group, myId, compact }: { group: GroupView; myId?:
         <details className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
           <summary className="cursor-pointer font-semibold">How scoring works</summary>
           <ul className="mt-2 list-disc space-y-0.5 pl-5">
-            <li>Only daily puzzles score: one per game, per mode, per day, and your first attempt counts. Practice, archive and “Play more” rounds are just for fun.</li>
+            <li>Only daily puzzles score: three per game a day (Easy, Medium and Hard, each a different puzzle) in each mode, and your first attempt counts. Practice, archive and “Play more” rounds are just for fun.</li>
             <li>Word game: 70 pts for 1 guess, down to 20 for 6. Groups game & Match: 50 pts minus 10 per mistake.</li>
             <li>Strands: 50 pts minus 10 per hint (min 20). Mini: 60 pts minus 1 per 10 seconds (min 20; 10 if you used Check/Reveal). Clues: 50 pts on clue 1, down to 10 on clue 5.</li>
             <li>No time limit — play whenever you like and climb the table.</li>

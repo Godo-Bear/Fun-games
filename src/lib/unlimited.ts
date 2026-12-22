@@ -43,7 +43,8 @@ export const newUnlimitedId = (mode: Mode, game: GameId) => {
 };
 
 export function parseUnlimited(id: string): { mode: Mode; game: GameId; n: number } | null {
-  const d = /^d-(medtech|general)-(wordle|strands|mini)-(\d{1,6})$/.exec(id); // a day's generated daily round
+  // a day's generated daily round: d-<mode>-<game>-<day> (Hard) or d-<mode>-<game>-<day>-e / -m (Easy / Medium)
+  const d = /^d-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-(\d{1,6})(?:-[em])?$/.exec(id);
   if (d) return { mode: d[1] as Mode, game: d[2] as GameId, n: Number(d[3]) };
   if (isAiId(id)) {
     const item = aiItem(id);

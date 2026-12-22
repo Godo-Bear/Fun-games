@@ -5,7 +5,8 @@ import { GameShell } from '../components/GameShell';
 import { useToast } from '../components/Toast';
 import { usePersistentState } from '../lib/storage';
 import { seededShuffle } from '../lib/daily';
-import { RULES, boardDifficulty, getDifficulty, type Difficulty } from '../lib/difficulty';
+import { RULES, boardDifficulty, type Difficulty } from '../lib/difficulty';
+import { startDifficulty } from '../lib/dailyId';
 import { recordResult } from '../lib/stats';
 
 const LEVEL_BG = ['bg-[#f9df6d]', 'bg-[#a0c35a]', 'bg-[#b0c4ef]', 'bg-[#ba81c5]'];
@@ -51,7 +52,7 @@ export function Connections({ puzzle, mode, index, isDaily }: { puzzle: Connecti
     mistakes: 0,
     history: [],
     guessed: [],
-    difficulty: getDifficulty(),
+    difficulty: startDifficulty(puzzle.id),
     status: 'playing',
   }));
   const [selected, setSelected] = useState<string[]>([]);
