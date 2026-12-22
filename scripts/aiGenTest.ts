@@ -99,6 +99,28 @@ const ids = JSON.parse(store.get(POOL_KEY)!).items.map((i: any) => i.id);
 if (new Set(ids).size !== ids.length) fail('duplicate ids');
 
 if (parseReply('no json here').length !== 0) fail('parseReply should give [] for junk');
+// replies seen from the live run: a bare list, and groups labelled by colour instead of 0-3
+{
+  if (parseReply('[\n {"level":"easy","answer":"CHAIR"}\n]').length !== 1) fail('a bare list of puzzles should parse');
+  const s3 = new Map<string, string>();
+  const kv3: KVLike = { get: async (k) => s3.get(k) ?? null, put: async (k, v) => void s3.set(k, v), delete: async (k) => void s3.delete(k), list: async () => ({ keys: [], list_complete: true }) } as KVLike;
+  const colourful: Llm = async (_system, user) => {
+    if (!/sixteen words/.test(user)) throw new Error('only connections here');
+    const groups = good.connections.groups.slice().sort((x: any, y: any) => x.level - y.level).map((g: any, i: number) => ({ ...g, level: ['yellow', 'green', 'blue', 'purple'][i] }));
+    return JSON.stringify([{ level: 'hard', groups }]);
+  };
+  await runNightly(kv3, colourful, { now: Date.UTC(2026, 11, 16, 5), modes: ['medtech'] });
+  const p3 = JSON.parse(s3.get(POOL_KEY)!) as AiPool;
+  const c3 = p3.items.find((i) => i.game === 'connections');
+  if (!c3 || (c3.puzzle as any).groups.map((g: any) => g.level).join() !== '0,1,2,3') fail('groups labelled by colour should be accepted in order: ' + JSON.stringify(p3.lastRun));
+  if (p3.items.some((i) => i.mode === 'general')) fail('a medtech-only run should not touch general');
+  // the night's second run (general) adds to the same report
+  await runNightly(kv3, async () => { throw new Error('busy'); }, { now: Date.UTC(2026, 11, 16, 5, 30), modes: ['general'] });
+  const jobs = (JSON.parse(s3.get(POOL_KEY)!) as AiPool).lastRun?.jobs ?? {};
+  if (!jobs['medtech/connections']?.startsWith('1 added') || !jobs['general/wordle']?.startsWith('failed')) fail('both runs should share the report: ' + JSON.stringify(jobs));
+  console.log('bare lists, colour levels, per-mode runs ok');
+}
+
 // one puzzle per level: each goes in its level's daily slot (hard 0, medium 1, easy 2)
 {
   const s2 = new Map<string, string>();

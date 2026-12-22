@@ -1,7 +1,7 @@
 // Cloudflare Worker entry: serves the built site from ./dist and the API at /api/*,
 // and makes new AI puzzles every night (see server/aiGen.ts and "triggers" in wrangler.jsonc).
 import { handleApi, type KVLike } from '../server/api.ts';
-import { runNightly, workersAiLlm, geminiLlm, withFallback, WORKERS_AI_MODELS, DEFAULT_GEMINI_MODEL, BACKUP_GEMINI_MODEL, type Llm, type WorkersAi } from '../server/aiGen.ts';
+import { MODES, runNightly, workersAiLlm, geminiLlm, withFallback, WORKERS_AI_MODELS, DEFAULT_GEMINI_MODEL, BACKUP_GEMINI_MODEL, type Llm, type WorkersAi } from '../server/aiGen.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -24,7 +24,7 @@ interface Env {
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data, null, 2), { status, headers: { 'content-type': 'application/json' } });
 
-async function makePuzzles(env: Env) {
+async function makePuzzles(env: Env, modes?: ('medtech' | 'general')[]) {
   if (!env.GROUPS) throw new Error('Needs the GROUPS KV binding (see wrangler.jsonc).');
   const cloudflare: Llm | undefined = env.AI ? workersAiLlm(env.AI, env.AI_MODEL ? [env.AI_MODEL, ...WORKERS_AI_MODELS] : WORKERS_AI_MODELS) : undefined;
   const fallbacks: string[] = []; // the backup Gemini model failed too, so Workers AI was used
@@ -38,7 +38,7 @@ async function makePuzzles(env: Env) {
     : cloudflare;
   if (!llm) throw new Error('No AI configured: add the GEMINI_API_KEY secret or the AI binding.');
   const perGame = Math.min(6, Math.max(1, Number(env.AI_PER_GAME) || 3));
-  const report = await runNightly(env.GROUPS, llm, { perGame });
+  const report = await runNightly(env.GROUPS, llm, { perGame, modes });
   return {
     ai: env.GEMINI_API_KEY ? `Gemini (${env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL})` : `Cloudflare (${env.AI_MODEL || WORKERS_AI_MODELS[0]} or the next available model)`,
     ...report,
@@ -63,7 +63,9 @@ export default {
       const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
       if (!env.ADMIN_TOKEN || !sameToken(given, env.ADMIN_TOKEN)) return json({ error: 'Not allowed' }, 403);
       try {
-        return json(await makePuzzles(env));
+        // ?mode=medtech or ?mode=general: one mode per call stays under the free plan's request limit
+        const mode = url.searchParams.get('mode');
+        return json(await makePuzzles(env, mode === 'medtech' || mode === 'general' ? [mode] : undefined));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : String(e) }, 500);
       }
@@ -80,10 +82,12 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // Runs on the cron schedule in wrangler.jsonc.
-  async scheduled(_controller: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+  // Runs on the cron schedules in wrangler.jsonc: MedTech at :07, General at :37. Doing one mode per run
+  // keeps each run under the free plan's limit of 50 outgoing requests (retries and backups add up).
+  async scheduled(controller: { cron?: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    const modes = controller.cron?.startsWith('37 ') ? (['general'] as const) : controller.cron?.startsWith('7 ') ? (['medtech'] as const) : MODES;
     ctx.waitUntil(
-      makePuzzles(env).then(
+      makePuzzles(env, [...modes]).then(
         (r) => console.log('AI puzzles', JSON.stringify(r)),
         (e) => console.error('AI puzzles failed', e),
       ),

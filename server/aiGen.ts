@@ -114,7 +114,7 @@ export type Llm = (system: string, user: string) => Promise<string>;
 export const POOL_KEY = 'ai:pool';
 /** Newest puzzles kept per game and mode (older ones drop off). */
 const KEEP = 30;
-const MODES: Mode[] = ['medtech', 'general'];
+export const MODES: Mode[] = ['medtech', 'general'];
 const BUNDLED = { medtech: medtechPuzzles, general: generalPuzzles };
 
 const THEME: Record<Mode, string> = {
@@ -212,13 +212,14 @@ function checkConnections(p: any): Omit<ConnectionsPuzzle, 'id'> | null {
   if (!Array.isArray(p?.groups) || p.groups.length !== 4) return no(`${Array.isArray(p?.groups) ? p.groups.length : 'no'} groups`);
   const groups = p.groups
     .map((g: any) => ({
-      level: Number(g?.level),
+      level: typeof g?.level === 'number' || /^\d$/.test(String(g?.level)) ? Number(g.level) : NaN,
       category: isStr(g?.category, 80) ? tidy(g.category) : '',
       // straighten curly quotes and dashes, which models like to use
       words: Array.isArray(g?.words) ? g.words.map((w: unknown) => (typeof w === 'string' ? tidy(w).toUpperCase().replace(/[‘’]/g, "'").replace(/[–—]/g, '-') : '')) : [],
     }))
-    .sort((a: any, b: any) => a.level - b.level);
-  if (groups.map((g: any) => g.level).join() !== '0,1,2,3') return no(`levels ${groups.map((g: any) => g.level).join()}`);
+  // models sometimes label groups "yellow", "easy" or leave levels out: then the order they come in is the level
+  if (groups.map((g: any) => g.level).sort().join() !== '0,1,2,3') groups.forEach((g: any, i: number) => (g.level = i));
+  groups.sort((a: any, b: any) => a.level - b.level);
   const words = groups.flatMap((g: any) => g.words);
   if (groups.some((g: any) => !g.category)) return no('missing or long category');
   if (groups.some((g: any) => g.words.length !== 4)) return no(`group sizes ${groups.map((g: any) => g.words.length).join()}`);
@@ -341,12 +342,17 @@ function existingKeys(mode: Mode, game: AiGame, pool: AiPool): string[] {
 
 /** Pulls the first JSON object out of a reply, ignoring fences or chatter around it. */
 export function parseReply(text: string): any[] {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
+  // {"puzzles": [...]}, or a bare [...] list of puzzles (models do both)
+  const obj = text.indexOf('{');
+  const arr = text.indexOf('[');
+  const isList = arr >= 0 && (obj < 0 || arr < obj);
+  const start = isList ? arr : obj;
+  const end = text.lastIndexOf(isList ? ']' : '}');
   if (start < 0 || end <= start) return [];
   try {
-    const obj = JSON.parse(text.slice(start, end + 1).replace(/,\s*([\]}])/g, '$1'));
-    return Array.isArray(obj?.puzzles) ? obj.puzzles : [];
+    const parsed = JSON.parse(text.slice(start, end + 1).replace(/,\s*([\]}])/g, '$1'));
+    if (Array.isArray(parsed)) return parsed.filter((p) => p && typeof p === 'object');
+    return Array.isArray(parsed?.puzzles) ? parsed.puzzles : [];
   } catch {
     return [];
   }
@@ -379,14 +385,14 @@ async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<
 }
 
 /** One night's run: a few new puzzles for every game in both modes, saved to KV in a single write. */
-export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number; now?: number } = {}): Promise<RunReport> {
+export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number; now?: number; modes?: Mode[] } = {}): Promise<RunReport> {
   const perGame = opts.perGame ?? 2;
   const now = opts.now ?? Date.now();
   const day = targetDay(now);
   const pool: AiPool = JSON.parse((await kv.get(POOL_KEY)) ?? '{"updated":0,"items":[]}');
   const report: RunReport = { day, added: 0, rejected: 0, failed: [] };
   const jobNotes: Record<string, string> = {};
-  const jobs = MODES.flatMap((mode) => AI_GAMES.map((game) => ({ mode, game })));
+  const jobs = (opts.modes ?? MODES).flatMap((mode) => AI_GAMES.map((game) => ({ mode, game })));
   // three requests at a time, to stay inside free-tier per-minute limits; each job only touches its own game and mode
   await inBatches(
     jobs,
@@ -439,7 +445,8 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
   for (const mode of MODES)
     for (const game of AI_GAMES) kept.push(...pool.items.filter((i) => i.mode === mode && i.game === game).slice(-KEEP));
   // saved even when nothing was added, so the report explains why
-  const lastRun = { at: now, day, jobs: jobNotes };
+  // the night's two runs (one per mode) share one report
+  const lastRun = { at: now, day, jobs: { ...(pool.lastRun?.day === day ? pool.lastRun.jobs : {}), ...jobNotes } };
   await kv.put(POOL_KEY, JSON.stringify(report.added ? ({ updated: now, items: kept, lastRun } satisfies AiPool) : { ...pool, lastRun }));
   return report;
 }
