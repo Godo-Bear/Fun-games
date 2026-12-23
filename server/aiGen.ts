@@ -89,12 +89,9 @@ const LEVEL_GUIDE: Record<AiGame, Record<AiLevel, string>> = {
 };
 
 function levelLines(game: AiGame, count: number): string {
-  const lines = LEVELS.slice()
-    .reverse()
-    .map((l) => `- "${l}": ${LEVEL_GUIDE[game][l]}`)
-    .join('\n');
+  const lines = LEVELS.map((l) => `- "${l}": ${LEVEL_GUIDE[game][l]}`).join('\n');
   return (
-    `Write one puzzle for each level, easy, medium and hard${count > 3 ? `, then ${count - 3} more at any level` : ''}. ` +
+    `Write one puzzle for each level, in this order: easy, then medium, then hard${count > 3 ? `, then ${count - 3} more at any level` : ''}. ` +
     'Give every puzzle a "level" field ("easy", "medium" or "hard"). The levels:\n' +
     lines +
     '\nEven in a specialist theme, easy puzzles use well-known terms.\n'
@@ -354,8 +351,41 @@ export function parseReply(text: string): any[] {
     if (Array.isArray(parsed)) return parsed.filter((p) => p && typeof p === 'object');
     return Array.isArray(parsed?.puzzles) ? parsed.puzzles : [];
   } catch {
-    return [];
+    return salvage(text);
   }
+}
+
+/** A reply cut off (or broken) part-way: keep every complete puzzle object before the damage. */
+function salvage(text: string): any[] {
+  const list = text.search(/"puzzles"\s*:\s*\[/);
+  let i = list >= 0 ? text.indexOf('[', list) + 1 : text.indexOf('[') + 1;
+  if (i <= 0) return [];
+  const out: any[] = [];
+  while (i < text.length) {
+    const open = text.indexOf('{', i);
+    if (open < 0) break;
+    // walk to the matching close brace, skipping strings
+    let depth = 0;
+    let inStr = false;
+    let j = open;
+    for (; j < text.length; j++) {
+      const c = text[j];
+      if (inStr) {
+        if (c === '\\') j++;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) break;
+    }
+    if (j >= text.length) break; // the cut-off one
+    try {
+      out.push(JSON.parse(text.slice(open, j + 1).replace(/,\s*([\]}])/g, '$1')));
+    } catch {
+      /* a broken one: skip it */
+    }
+    i = j + 1;
+  }
+  return out;
 }
 
 /** Days since 1 Jan 2026 for the date in Sydney at `at` (matches the app's day numbers for Australian players). */
@@ -405,7 +435,7 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
         const raws = parseReply(reply);
         let added = 0;
         const why: string[] = [];
-        for (const raw of raws) {
+        for (const [index, raw] of raws.entries()) {
           lastWhy = 'failed checks';
           const checked = CHECK[game](raw);
           // General mode is for everyone: no patent or legal talk
@@ -418,7 +448,8 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
           }
           seen.add(key);
           // each level's puzzle goes in that level's daily slot (hard 0, medium 1, easy 2) while it's free
-          const level = LEVELS.includes(raw?.level) ? (raw.level as AiLevel) : undefined;
+          // unlabelled puzzles take their level from their place in the reply (asked for easy, medium, hard)
+          const level = LEVELS.includes(raw?.level) ? (raw.level as AiLevel) : raws.length >= 3 && index < 3 ? LEVELS[index] : undefined;
           const taken = (k: number) => pool.items.some((i) => i.id === `${prefix}${k}`);
           let slot = level && !taken(LEVEL_SLOT[level]) ? LEVEL_SLOT[level] : -1;
           if (slot < 0) {
@@ -530,7 +561,8 @@ export function geminiLlm(
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
-          generationConfig: { temperature: 0.9, maxOutputTokens: 8192, responseMimeType: 'application/json' },
+          // Gemini's thinking counts toward this cap: 8192 cut some replies off mid-puzzle
+          generationConfig: { temperature: 0.9, maxOutputTokens: 32768, responseMimeType: 'application/json' },
         }),
       });
     } catch (e) {

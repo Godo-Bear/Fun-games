@@ -83,7 +83,8 @@ if (!/^failed: /.test(pool.lastRun?.jobs['general/claims'] ?? '') || !/^1 added/
 if (r1.day !== 349) fail(`a run at 11 am Sydney on 16 Dec should make 16 Dec's (day 349) puzzles, got ${r1.day}`);
 if (targetDay(Date.UTC(2026, 11, 16, 12, 7)) !== 350) fail('the 11 pm summer run should make tomorrow’s puzzles');
 if (targetDay(Date.UTC(2026, 5, 16, 12, 7)) !== 167) fail('the 10 pm winter run should make tomorrow’s puzzles');
-if (!pool.items.some((i) => i.id === 'ai-medtech-claims-349-0')) fail('first puzzle of the day should be n = 0 (the daily)');
+// the replies here are unlabelled, so the first puzzle counts as Easy and goes in the Easy daily slot (n = 2)
+if (!pool.items.some((i) => i.id === 'ai-medtech-claims-349-2' && i.level === 'easy')) fail('first unlabelled puzzle should be the Easy daily (n = 2)');
 if (r1.added !== 13) fail(`expected 13 added (one per game/mode, last job fails), got ${r1.added}`);
 if (r1.failed.length !== 1) fail('expected one failed job');
 if (pool.items.some((i) => i.puzzle.id !== i.id || !/^ai-(medtech|general)-(wordle|connections|strands|mini|inventors|clues|claims)-\d+-\d+$/.test(i.id))) fail('bad ids');
@@ -119,6 +120,24 @@ if (parseReply('no json here').length !== 0) fail('parseReply should give [] for
   const jobs = (JSON.parse(s3.get(POOL_KEY)!) as AiPool).lastRun?.jobs ?? {};
   if (!jobs['medtech/connections']?.startsWith('1 added') || !jobs['general/wordle']?.startsWith('failed')) fail('both runs should share the report: ' + JSON.stringify(jobs));
   console.log('bare lists, colour levels, per-mode runs ok');
+}
+
+// a reply cut off part-way keeps its complete puzzles; unlabelled puzzles take their level from their order
+{
+  const cut = '{"puzzles": [{"answer": "HOUSE", "blurb": "A {curly} \\"quoted\\" one"}, {"answer": "PLANT"}, {"answer": "KNA';
+  const got = parseReply(cut);
+  if (got.length !== 2 || got[0].answer !== 'HOUSE' || got[1].answer !== 'PLANT') fail('cut-off reply should keep 2 puzzles: ' + JSON.stringify(got));
+  const s4 = new Map<string, string>();
+  const kv4: KVLike = { get: async (k) => s4.get(k) ?? null, put: async (k, v) => void s4.set(k, v), delete: async (k) => void s4.delete(k), list: async () => ({ keys: [], list_complete: true }) } as KVLike;
+  await runNightly(kv4, async (_s, user) => {
+    if (!/six goes/.test(user)) throw new Error('only wordle');
+    if (!/in this order: easy, then medium, then hard/.test(user)) throw new Error('order not asked');
+    return JSON.stringify({ puzzles: [{ answer: 'HOUSE' }, { answer: 'PLANT' }, { answer: 'KNACK' }] });
+  }, { now: Date.UTC(2026, 11, 16, 5), modes: ['medtech'] });
+  const w = (JSON.parse(s4.get(POOL_KEY)!) as AiPool).items;
+  const at = (n: number) => w.find((i) => i.id.endsWith(`-${n}`));
+  if ((at(0)?.puzzle as any)?.answer !== 'KNACK' || (at(2)?.puzzle as any)?.answer !== 'HOUSE' || at(1)?.level !== 'medium') fail('unlabelled puzzles should be easy, medium, hard by order: ' + w.map((i) => `${i.id}=${(i.puzzle as any).answer}/${i.level}`).join(' '));
+  console.log('cut-off replies and unlabelled levels ok');
 }
 
 // one puzzle per level: each goes in its level's daily slot (hard 0, medium 1, easy 2)
