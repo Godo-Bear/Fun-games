@@ -88,11 +88,12 @@ const LEVEL_GUIDE: Record<AiGame, Record<AiLevel, string>> = {
   },
 };
 
-function levelLines(game: AiGame, count: number): string {
-  const lines = LEVELS.map((l) => `- "${l}": ${LEVEL_GUIDE[game][l]}`).join('\n');
+function levelLines(game: AiGame, count: number, levels: AiLevel[] = LEVELS): string {
+  const lines = levels.map((l) => `- "${l}": ${LEVEL_GUIDE[game][l]}`).join('\n');
+  const order = levels.join(', then ');
   return (
-    `Write one puzzle for each level, in this order: easy, then medium, then hard${count > 3 ? `, then ${count - 3} more at any level` : ''}. ` +
-    'Give every puzzle a "level" field ("easy", "medium" or "hard"). The levels:\n' +
+    (levels.length === 1 ? `Write one ${levels[0]} puzzle. ` : `Write one puzzle for each level, in this order: ${order}${count > 3 && levels.length === 3 ? `, then ${count - 3} more at any level` : ''}. `) +
+    `Give every puzzle a "level" field (${levels.map((l) => `"${l}"`).join(', ')}). The level${levels.length === 1 ? '' : 's'}:\n` +
     lines +
     '\nEven in a specialist theme, easy puzzles use well-known terms.\n'
   );
@@ -111,6 +112,8 @@ export type Llm = (system: string, user: string) => Promise<string>;
 export const POOL_KEY = 'ai:pool';
 /** Newest puzzles kept per game and mode (older ones drop off). */
 const KEEP = 30;
+/** Second tries per run for games still missing a level (each is one more request to the AI) */
+const RETRIES = 4;
 export const MODES: Mode[] = ['medtech', 'general'];
 const BUNDLED = { medtech: medtechPuzzles, general: generalPuzzles };
 
@@ -126,9 +129,10 @@ const SYSTEM =
   'You write puzzles for a daily puzzle website for Australians. Use Australian English spelling (colour, organise, aluminium). ' +
   'Only state facts you are sure are true. Reply with JSON only: no markdown fences, no commentary.';
 
-function prompt(game: AiGame, mode: Mode, count: number, avoid: string[]): string {
+function prompt(game: AiGame, mode: Mode, count: number, avoid: string[], levels: AiLevel[] = LEVELS, retryNote = ''): string {
   const avoidLine = avoid.length ? `\nDo not reuse any of these: ${avoid.slice(-80).join('; ')}.` : '';
-  const base = `${THEME[mode]}\nWrite ${Math.max(3, count)} new puzzles.${avoidLine}\n${levelLines(game, count)}`;
+  const total = levels.length === 3 ? Math.max(3, count) : levels.length;
+  const base = `${THEME[mode]}\nWrite ${total} new puzzle${total === 1 ? '' : 's'}.${avoidLine}\n${retryNote}${levelLines(game, count, levels)}`;
   switch (game) {
     case 'wordle':
       return (
@@ -423,18 +427,18 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
   const report: RunReport = { day, added: 0, rejected: 0, failed: [] };
   const jobNotes: Record<string, string> = {};
   const jobs = (opts.modes ?? MODES).flatMap((mode) => AI_GAMES.map((game) => ({ mode, game })));
-  // three requests at a time, to stay inside free-tier per-minute limits; each job only touches its own game and mode
-  await inBatches(
-    jobs,
-    3,
-    async ({ mode, game }) => {
-      try {
+  const missing = (mode: Mode, game: AiGame) => LEVELS.filter((l) => !pool.items.some((i) => i.id === `ai-${mode}-${game}-${day}-${LEVEL_SLOT[l]}`));
+  /** Asks for puzzles at `levels` and keeps the good ones. Returns a note for the report and the reasons any were turned down. */
+  const attempt = async (mode: Mode, game: AiGame, levels: AiLevel[], retryNote = '') => {
+    try {
+      {
         const seen = new Set(existingKeys(mode, game, pool).map((k) => k.toLowerCase()));
-        const reply = await llm(SYSTEM, prompt(game, mode, perGame, [...seen]));
+        const reply = await llm(SYSTEM, prompt(game, mode, perGame, [...seen], levels, retryNote));
         const prefix = `ai-${mode}-${game}-${day}-`;
         const raws = parseReply(reply);
         let added = 0;
         const why: string[] = [];
+        const repeats: string[] = [];
         for (const [index, raw] of raws.entries()) {
           lastWhy = 'failed checks';
           const checked = CHECK[game](raw);
@@ -444,12 +448,13 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
           if (!ok || !key || seen.has(key)) {
             report.rejected++;
             why.push(!checked ? lastWhy : !ok ? 'patent talk in general mode' : 'repeat');
+            if (ok && key) repeats.push(keyOf(game, ok));
             continue;
           }
           seen.add(key);
           // each level's puzzle goes in that level's daily slot (hard 0, medium 1, easy 2) while it's free
           // unlabelled puzzles take their level from their place in the reply (asked for easy, medium, hard)
-          const level = LEVELS.includes(raw?.level) ? (raw.level as AiLevel) : raws.length >= 3 && index < 3 ? LEVELS[index] : undefined;
+          const level = LEVELS.includes(raw?.level) ? (raw.level as AiLevel) : raws.length >= levels.length && index < levels.length ? levels[index] : undefined;
           const taken = (k: number) => pool.items.some((i) => i.id === `${prefix}${k}`);
           let slot = level && !taken(LEVEL_SLOT[level]) ? LEVEL_SLOT[level] : -1;
           if (slot < 0) {
@@ -461,16 +466,39 @@ export async function runNightly(kv: KVLike, llm: Llm, opts: { perGame?: number;
           report.added++;
           added++;
         }
-        jobNotes[`${mode}/${game}`] = raws.length
-          ? `${added} added` + (why.length ? `; turned down: ${why.join(', ')}` : '')
-          : `no puzzles in the reply: ${JSON.stringify(reply.slice(0, 120))}`;
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        report.failed.push(`${mode}/${game}: ${msg}`);
-        jobNotes[`${mode}/${game}`] = `failed: ${msg.slice(0, 160)}`;
+        const note = raws.length ? `${added} added` + (why.length ? `; turned down: ${why.join(', ')}` : '') : `no puzzles in the reply: ${JSON.stringify(reply.slice(0, 120))}`;
+        return { note, why, repeats, error: false };
       }
-    },
-  );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      report.failed.push(`${mode}/${game}: ${msg}`);
+      return { note: `failed: ${msg.slice(0, 160)}`, why: [], repeats: [], error: true };
+    }
+  };
+  const first: Record<string, Awaited<ReturnType<typeof attempt>>> = {};
+  // three requests at a time, to stay inside free-tier per-minute limits; each job only touches its own game and mode
+  await inBatches(jobs, 3, async ({ mode, game }) => {
+    first[`${mode}/${game}`] = await attempt(mode, game, LEVELS);
+    jobNotes[`${mode}/${game}`] = first[`${mode}/${game}`].note;
+  });
+  // one more try for games still missing a level, told what went wrong (the AI often repeats an old puzzle or
+  // breaks the claim chain). At most RETRIES a run, to stay under the free plan's request limit.
+  let retries = 0;
+  for (const { mode, game } of jobs) {
+    const f = first[`${mode}/${game}`];
+    const need = missing(mode, game);
+    if (!need.length || f.error || retries >= RETRIES) continue;
+    retries++;
+    const problems = [...new Set(f.why.filter((w) => w !== 'repeat'))];
+    const retryNote =
+      'Your last attempt was turned down' +
+      (f.repeats.length ? `: these already exist, so write something different: ${f.repeats.join('; ')}` : '') +
+      (problems.length ? `${f.repeats.length ? '. Also' : ':'} ${problems.join('; ')}` : '') +
+      '.\n' +
+      (game === 'claims' ? 'Remember: every feature after the first must mention, with "the", a part the feature just before it introduced with "a"/"an".\n' : '');
+    const r = await attempt(mode, game, need, retryNote);
+    jobNotes[`${mode}/${game}`] += ` | retry for ${need.join(', ')}: ${r.note}`;
+  }
   // keep only the newest KEEP per game and mode
   const kept: AiItem[] = [];
   for (const mode of MODES)

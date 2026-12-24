@@ -140,6 +140,26 @@ if (parseReply('no json here').length !== 0) fail('parseReply should give [] for
   console.log('cut-off replies and unlabelled levels ok');
 }
 
+// a game still missing a level gets one retry, asking only for that level and saying what went wrong
+{
+  const s5 = new Map<string, string>();
+  const kv5: KVLike = { get: async (k) => s5.get(k) ?? null, put: async (k, v) => void s5.set(k, v), delete: async (k) => void s5.delete(k), list: async () => ({ keys: [], list_complete: true }) } as KVLike;
+  const asks: string[] = [];
+  await runNightly(kv5, async (_s, user) => {
+    if (!/six goes/.test(user)) throw new Error('only wordle');
+    asks.push(user);
+    // first try: the medium one repeats an old word; the retry gets it right
+    return asks.length === 1
+      ? JSON.stringify({ puzzles: [{ answer: 'HOUSE', level: 'easy' }, { answer: 'STENT', level: 'medium' }, { answer: 'KNACK', level: 'hard' }] })
+      : JSON.stringify({ puzzles: [{ answer: 'PLANT', level: 'medium' }] });
+  }, { now: Date.UTC(2026, 11, 16, 5), modes: ['medtech'] });
+  const p5 = JSON.parse(s5.get(POOL_KEY)!) as AiPool;
+  if (asks.length !== 2 || !/Write one medium puzzle/.test(asks[1]) || !/these already exist[^\n]*STENT/.test(asks[1])) fail('retry should ask for just the missing level and name the repeat: ' + asks[1]);
+  if ((p5.items.find((i) => i.id.endsWith('-1'))?.puzzle as any)?.answer !== 'PLANT') fail('the retry should fill the Medium slot');
+  if (!/retry for medium: 1 added/.test(p5.lastRun?.jobs['medtech/wordle'] ?? '')) fail('report should show the retry: ' + p5.lastRun?.jobs['medtech/wordle']);
+  console.log('retries ok');
+}
+
 // one puzzle per level: each goes in its level's daily slot (hard 0, medium 1, easy 2)
 {
   const s2 = new Map<string, string>();
@@ -147,7 +167,7 @@ if (parseReply('no json here').length !== 0) fail('parseReply should give [] for
   let askedLevels = false;
   const leveled: Llm = async (_system, user) => {
     if (!/six goes/.test(user)) throw new Error('only wordle here');
-    askedLevels = /one puzzle for each level/.test(user) && /"level" field/.test(user) && /"easy": a very common everyday word/.test(user);
+    askedLevels ||= /one puzzle for each level/.test(user) && /"level" field/.test(user) && /"easy": a very common everyday word/.test(user);
     return JSON.stringify({ puzzles: [{ answer: 'HOUSE', level: 'easy' }, { answer: 'KNACK', level: 'hard' }, { answer: 'PLANT', level: 'medium' }, { answer: 'BRAIN', level: 'easy' }] });
   };
   await runNightly(kv2, leveled, { now: Date.UTC(2026, 11, 16, 5) });
